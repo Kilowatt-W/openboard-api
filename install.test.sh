@@ -35,3 +35,12 @@ if (choose_storage <<< $'2\n'"$tmp/missing/data" >/dev/null 2>&1); then exit 1; 
 if (choose_storage <<< 3 >/dev/null 2>&1); then exit 1; fi
 (choose_storage <<< q >/dev/null; exit 1)
 printf 'Storage selection OK\n'
+if [[ "$OSTYPE" == linux* ]]; then
+  choose_network <<< $'3\nn\n1\n70000\n0\n8098'
+  [[ "$bind" == 127.0.0.1 && "$port" == 8098 ]]
+  choose_network <<< $'2\ninvalid\n2\n127.0.0.2\n8099'
+  [[ "$bind" == 127.0.0.2 && "$port" == 8099 ]]
+  choose_network <<< $'3\nj\n8100'
+  [[ "$bind" == 0.0.0.0 && "$port" == 8100 ]]
+  echo 'Network selection OK'
+fi

@@ -34,14 +34,14 @@ Unter Windows in PowerShell im Projektordner starten
 .\Start-OpenBoard.ps1
 ```
 
-Unter Linux bei einer Neuinstallation [den Installationsordner auswählen](https://github.com/Kilowatt-W/openboard-api/blob/main/INSTALLATION.md#linux). Enter wählt `~/openboard-web`, Option 2 wählt `/opt/openboard-web` und Option 3 ein eigenes Basisverzeichnis. Anschließend wählst du ein Docker-Volume (Standard) oder einen lokalen Datenordner. Bei einem lokalen Ordner übernimmt Enter den Unterordner `data`. Bewahre die erzeugte `compose.override.yaml` bei Updates auf.
+Unter Linux bei einer Neuinstallation [den Installationsordner auswählen](https://github.com/Kilowatt-W/openboard-api/blob/main/INSTALLATION.md#linux). Enter wählt `~/openboard-web`, Option 2 wählt `/opt/openboard-web` und Option 3 ein eigenes Basisverzeichnis. Anschließend wählst du ein Docker-Volume (Standard) oder einen lokalen Datenordner. Bei einem lokalen Ordner übernimmt Enter den Unterordner `data`. Bewahre die erzeugte `compose.override.yaml` bei Updates auf. Danach wählst du Loopback (Standard), eine bestimmte IPv4-Adresse oder alle IPv4-Schnittstellen. Der Linux-Installer benötigt Python 3 und prüft den TCP-Port vor dem Download und nach dem Build. Bei Belegung kannst du einen anderen Port wählen.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Kilowatt-W/openboard-api/main/install.sh -o install-openboard.sh &&
 bash install-openboard.sh
 ```
 
-Das Skript erzeugt .env nur, wenn die Datei fehlt. [OpenBoard öffnen](http://localhost:8090) und bei der ersten Anmeldung **admin** und das zufällige ADMIN_PASSWORD aus .env verwenden. Unter Benutzerverwaltung das eigene Passwort ändern. ADMIN_PASSWORD wird nur bei leerer Kontendatenbank verwendet. Änderungen an .env setzen kein bestehendes Konto zurück. Einen zweiten Admin als Ausfallschutz einrichten. Für den Hostport optional PORT in .env ändern.
+Das Skript erzeugt .env nur, wenn die Datei fehlt. [OpenBoard öffnen](http://localhost:8090) und bei der ersten Anmeldung **admin** und das zufällige ADMIN_PASSWORD aus .env verwenden. Unter Benutzerverwaltung das eigene Passwort ändern. ADMIN_PASSWORD wird nur bei leerer Kontendatenbank verwendet. Änderungen an .env setzen kein bestehendes Konto zurück. Einen zweiten Admin als Ausfallschutz einrichten. Für den Hostport PORT in .env ändern. Das aktuelle Compose-Setup unterstützt auch BIND_ADDRESS (Standard 127.0.0.1). Der Linux-Installer ergänzt diese Option im Release Preview 1.
 
 Für Zugriff von außen einen SSH-Tunnel wie `ssh -L 8090:127.0.0.1:8090 benutzer@server` oder einen HTTPS-Reverse-Proxy auf dem Host mit Weiterleitung des Authorization-Headers einsetzen. Port 8081 ist nur innerhalb des Containers für den Rust-Dienst bestimmt. Niemals separat freigeben. Eine Instanz pro Volume verwenden.
 

@@ -31,7 +31,7 @@ docker info
 docker compose version
 ```
 
-Beide Befehle müssen funktionieren. Falls Docker oder das Compose-Plugin fehlen, folge der [Installationsanleitung von Docker](https://docs.docker.com/compose/install/). Zusätzlich brauchst du curl, unzip, sha256sum und openssl.
+Beide Befehle müssen funktionieren. Falls Docker oder das Compose-Plugin fehlen, folge der [Installationsanleitung von Docker](https://docs.docker.com/compose/install/). Zusätzlich brauchst du Bash, Python 3 mit Standardbibliothek, curl, unzip, sha256sum, sed und openssl.
 
 **Bei Portainer** kannst du dieselben Befehle per SSH auf dem Docker-Host ausführen. Das Projekt verwendet `build: .`. Deshalb braucht Docker das vollständige entpackte Projekt samt Dockerfile. Die Compose-Datei allein im Web-Editor reicht dafür nicht.
 
@@ -71,9 +71,29 @@ Bewahre die Override-Datei bei Updates auf. Normale `docker compose`-Befehle im 
 
 Die Wahl gilt für eine Neuinstallation. Ein Wechsel überträgt keine bestehenden Daten. Sichere immer den ganzen Inhalt von `/data` bei gestopptem Container und die `.env` separat. Die täglichen JSON-Dateien befinden sich am selben Speicherort wie die Datenbank.
 
+### Bind-Adresse und Port festlegen
+
+Der Installer fragt, ob OpenBoard wirklich nur lokal auf `127.0.0.1` erreichbar sein soll.
+
+| Eingabe | Erreichbarkeit |
+|---|---|
+| Enter oder 1 | Nur lokal auf `127.0.0.1`. Empfohlen bei SSH-Tunnel oder HTTPS-Reverse-Proxy auf demselben Host. |
+| 2 | Eine bestimmte IPv4-Adresse dieses Servers, etwa `192.168.1.50`. Der Installer prüft, ob die Adresse auf dem Host verwendbar ist. |
+| 3 | Alle IPv4-Schnittstellen (`0.0.0.0`). Im Browser die tatsächliche IP-Adresse des Servers verwenden. |
+
+Bei einer Freigabe über Loopback hinaus ist eine ausdrückliche Bestätigung nötig. **Der direkte HTTP-Zugriff ist unverschlüsselt.** Er kann je nach Netzwerk auch über das Internet erreichbar sein. Für den Dauerbetrieb HTTPS verwenden. Der Desktop-Connector unterstützt HTTP nur auf dem lokalen Rechner. [Hinweise zur Docker-Portfreigabe](https://docs.docker.com/engine/network/port-publishing/)
+
+Anschließend den TCP-Port eingeben. Enter übernimmt **8090**. Der Installer prüft die Bindung auf dem Docker-Host und die Portfreigaben laufender Container. Bei Belegung bietet er den nächsten Port zur Prüfung an. Mit `q` kannst du abbrechen. Direkt nach dem Build wird der Port erneut geprüft. Erst Docker reserviert den Port beim Start.
+
+Die Auswahl wird als `BIND_ADDRESS` und `PORT` in der lokalen `.env` gespeichert. Nachträgliche Änderungen mit `docker compose up -d --wait` übernehmen. Die interaktive Prüfung gehört zum Linux-Installer. Beim direkten Aufruf von Compose prüft Docker selbst die Bindung.
+
 Nach erfolgreichem Start zeigt die Prüfung `ok`. Für spätere Befehle den angezeigten `cd`-Befehl verwenden, zum Beispiel `cd /opt/openboard-web` bei Auswahl 2. Bei abgebrochenem Build mit vorhandener `.env` direkt im Zielordner `docker compose up -d --build --wait` erneut ausführen.
 
 ### 3. Im Browser öffnen
+
+Bei Auswahl 2 oder 3 die Adresse und den Port aus der Ausgabe verwenden. Bei Auswahl 3 für andere Geräte die Server-IP einsetzen. Beispiel für ein Testnetz mit eigener IP und Port 8091 ist `http://192.168.1.50:8091`.
+
+Die folgenden Beispiele gelten für die Standardeinstellung. Ersetze bei einem anderen Port die Portnummern entsprechend.
 
 Wenn du direkt am Docker-Host sitzt, öffne [http://127.0.0.1:8090](http://127.0.0.1:8090).
 
@@ -140,7 +160,7 @@ Die Daten liegen unter `/data` im Container. Unter Windows ist dafür standardm�
 |---|---|
 | Docker ist nicht erreichbar | Docker Desktop bzw. den Docker-Dienst starten. Mit `docker info` die Verbindung prüfen. |
 | Prüfsumme falsch | Abbrechen und die ZIP des verlinkten Releases erneut laden. Die Prüfsumme gilt nur für das Asset OpenBoard-Web.zip dieser Version. |
-| Port 8090 belegt | In `.env` eine zusätzliche Zeile `PORT=8091` eintragen. Danach `docker compose up -d --build --wait` ausführen und die Browseradresse sowie gegebenenfalls den SSH-Tunnel anpassen. |
+| Port 8090 belegt | Beim Linux-Installer einen anderen Port wählen. Bei einer bestehenden Installation in `.env` den Eintrag `PORT` auf `8091` setzen oder ergänzen. Danach `docker compose up -d --build --wait` ausführen und die Browseradresse sowie gegebenenfalls den SSH-Tunnel anpassen. |
 | Build unterbrochen | Im entpackten Projektordner mit vorhandener `.env` erneut `docker compose up -d --build --wait` ausführen. |
 | Container startet nicht | Im Installationsordner `docker compose ps -a` und `docker compose logs --tail 100 openboard` ausführen. Vor dem Teilen von Logs Zugangsdaten entfernen. |
 | Server meldet ok, Browser bleibt leer | Prüfen, ob der SSH-Tunnel auf dem eigenen PC läuft und die Adresse 127.0.0.1 samt richtigem Port verwendet wird. |

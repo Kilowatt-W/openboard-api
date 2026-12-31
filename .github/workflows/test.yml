@@ -23,16 +23,25 @@ jobs:
         run: |
           bash install.test.sh
           if [[ "$STORAGE" == bind ]]; then
-            printf '2\n2\n%s\n' "$RUNNER_TEMP/board data" | bash install.sh
+            python3 -m http.server 8090 --bind 127.0.0.1 --directory "$RUNNER_TEMP" >/dev/null 2>&1 &
+            listener=$!
+            trap 'kill "$listener" || true' EXIT
+            sleep 1
+            kill -0 "$listener"
+            printf '2\n2\n%s\n1\n8090\n8091\n' "$RUNNER_TEMP/board data" | bash install.sh
+            port=8091
           else
-            printf '2\n1\n' | bash install.sh
+            printf '2\n1\n\n\n' | bash install.sh
+            port=8090
           fi
           set -x
           cd /opt/openboard-web
           test -O .env
           test "$(stat -c %a .env)" = 600
-          test "$(curl -fsS http://127.0.0.1:8090/health)" = ok
-          curl -fsS http://127.0.0.1:8090/ | grep -q OpenBoard
+          grep -qx "PORT=$port" .env
+          grep -qx 'BIND_ADDRESS=127.0.0.1' .env
+          test "$(curl -fsS http://127.0.0.1:$port/health)" = ok
+          curl -fsS http://127.0.0.1:$port/ | grep -q OpenBoard
           container=$(docker compose ps -q openboard)
           test "$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Type}}{{end}}{{end}}' "$container")" = "$STORAGE"
           if [[ "$STORAGE" == bind ]]; then
