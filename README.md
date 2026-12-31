@@ -34,11 +34,11 @@ Unter Windows in PowerShell im Projektordner starten
 .\Start-OpenBoard.ps1
 ```
 
-Unter Linux bei einer Neuinstallation
+Unter Linux bei einer Neuinstallation [den Installationsordner auswählen](https://github.com/Kilowatt-W/openboard-api/blob/main/INSTALLATION.md#linux). Enter wählt `~/openboard-web`, Option 2 wählt `/opt/openboard-web` und Option 3 ein eigenes Basisverzeichnis. Die Daten bleiben im Docker-Volume.
 
 ```sh
-test -e .env || (umask 077 && printf 'ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 24)" > .env)
-docker compose up -d --build --wait
+curl -fsSL https://raw.githubusercontent.com/Kilowatt-W/openboard-api/main/install.sh -o install-openboard.sh &&
+bash install-openboard.sh
 ```
 
 Das Skript erzeugt .env nur, wenn die Datei fehlt. [OpenBoard öffnen](http://localhost:8090) und bei der ersten Anmeldung **admin** und das zufällige ADMIN_PASSWORD aus .env verwenden. Unter Benutzerverwaltung das eigene Passwort ändern. ADMIN_PASSWORD wird nur bei leerer Kontendatenbank verwendet. Änderungen an .env setzen kein bestehendes Konto zurück. Einen zweiten Admin als Ausfallschutz einrichten. Für den Hostport optional PORT in .env ändern.

@@ -6,6 +6,23 @@ on:
 permissions:
   contents: read
 jobs:
+  installer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check directory selection and install the release in /opt
+        run: |
+          bash install.test.sh
+          bash install.sh <<< 2
+          test -O /opt/openboard-web/.env
+          test "$(stat -c %a /opt/openboard-web/.env)" = 600
+          test "$(curl -fsS http://127.0.0.1:8090/health)" = ok
+          curl -fsS http://127.0.0.1:8090/ | grep -q OpenBoard
+          if bash install.sh <<< 1; then exit 1; fi
+          test ! -e "$HOME/openboard-web"
   desktop:
     strategy:
       fail-fast: false

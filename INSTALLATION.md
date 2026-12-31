@@ -35,33 +35,27 @@ Beide Befehle müssen funktionieren. Falls Docker oder das Compose-Plugin fehlen
 
 **Bei Portainer** kannst du dieselben Befehle per SSH auf dem Docker-Host ausführen. Das Projekt verwendet `build: .`. Deshalb braucht Docker das vollständige entpackte Projekt samt Dockerfile. Die Compose-Datei allein im Web-Editor reicht dafür nicht.
 
-### 2. Release laden, prüfen und starten
+### 2. Installationsordner auswählen und Stack starten
 
-Diesen Block zusammen kopieren. Er legt eine neue Installation unter `~/openboard-web` an und bricht ab, falls der Ordner schon existiert. Das Passwort wird nur in der lokalen Datei `.env` gespeichert.
-
-```sh
-(
-  set -eu
-  umask 077
-  mkdir "$HOME/openboard-web"
-  cd "$HOME/openboard-web"
-  curl -fL -o OpenBoard-Web.zip https://github.com/Kilowatt-W/openboard-api/releases/download/v0.1.0-preview.1/OpenBoard-Web.zip
-  echo '9d3e515c742b5ba0172fa1a2ca81cd2a34ae6e93e2842f1da9a81054f2c202d1  OpenBoard-Web.zip' | sha256sum -c -
-  unzip -q OpenBoard-Web.zip
-  secret=$(openssl rand -hex 24)
-  printf 'ADMIN_PASSWORD=%s\n' "$secret" > .env
-  docker compose config --quiet
-  docker compose up -d --build --wait
-  docker compose ps
-  curl -fsS http://127.0.0.1:8090/health
-)
-```
-
-Bei erfolgreichem Start zeigt der letzte Befehl `ok`. Wechsle für spätere Befehle in den Projektordner.
+Lade das [Installationsskript](https://github.com/Kilowatt-W/openboard-api/blob/main/install.sh) auf den Docker-Host. Starte es als normaler Benutzer mit Docker-Zugriff. Das Skript benötigt Bash und lädt das geprüfte Release selbst herunter.
 
 ```sh
-cd "$HOME/openboard-web"
+curl -fsSL https://raw.githubusercontent.com/Kilowatt-W/openboard-api/main/install.sh -o install-openboard.sh &&
+bash install-openboard.sh
 ```
+
+| Eingabe | Installationsordner |
+|---|---|
+| Enter oder 1 | `$HOME/openboard-web` im Home-Verzeichnis des angemeldeten Benutzers |
+| 2 | `/opt/openboard-web` für eine zentrale Installation auf dem Server |
+| 3 | Eigenes vorhandenes Basisverzeichnis, beispielsweise `/srv/docker`. Das Skript ergänzt `openboard-web`. |
+| q | Abbrechen |
+
+Bei Auswahl 2 verwendet das Skript bei Bedarf `sudo` nur für den neuen Ordner und dessen Besitzrechte. Ein eigenes Basisverzeichnis muss bereits existieren und beschreibbar sein. Das Skript überschreibt keinen vorhandenen Zielordner. Es prüft außerdem, ob der Compose-Stack oder sein Volume bereits existiert.
+
+Der gewählte Ordner enthält die Projektdateien und die vertrauliche Datei `.env`. Datenbank, Konten und Anhänge bleiben im Docker-Volume `openboard-web_board`. Die Verzeichniswahl verschiebt keine bestehenden Daten.
+
+Nach erfolgreichem Start zeigt die Prüfung `ok`. Für spätere Befehle den angezeigten `cd`-Befehl verwenden, zum Beispiel `cd /opt/openboard-web` bei Auswahl 2. Bei abgebrochenem Build mit vorhandener `.env` direkt im Zielordner `docker compose up -d --build --wait` erneut ausführen.
 
 ### 3. Im Browser öffnen
 
