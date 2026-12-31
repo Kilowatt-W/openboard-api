@@ -58,10 +58,12 @@ main() {
     mkdir -m 700 -- "$target" || fail 'Ordner konnte nicht angelegt werden. Schreibrechte prüfen.'
   fi
   cd -- "$target"
+  chmod 700 .
   # Static files copied into the container must be readable by its non-root user.
   (umask 022; unzip -q "$archive")
   secret=$(openssl rand -hex 24)
   printf 'ADMIN_PASSWORD=%s\n' "$secret" > .env
+  chmod 600 .env
   unset secret
   printf 'Für spätere Befehle: cd %q\n' "$target"
   docker compose config --quiet

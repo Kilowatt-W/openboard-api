@@ -17,6 +17,8 @@ jobs:
         run: |
           bash install.test.sh
           bash install.sh <<< 2
+          set -x
+          stat -c '%a %U' /opt/openboard-web /opt/openboard-web/.env
           test -O /opt/openboard-web/.env
           test "$(stat -c %a /opt/openboard-web/.env)" = 600
           test "$(curl -fsS http://127.0.0.1:8090/health)" = ok
