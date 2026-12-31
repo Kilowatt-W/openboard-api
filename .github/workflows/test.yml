@@ -1,0 +1,50 @@
+name: Test OpenBoard Web Sync
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - name: Build native CLI and connector
+        run: |
+          git clone --depth 1 --branch v0.3.0 https://github.com/igorsyrbu/openboard.git "$RUNNER_TEMP/desktop"
+          cargo build --manifest-path "$RUNNER_TEMP/desktop/core/Cargo.toml" --no-default-features --bin openboard --target-dir "$RUNNER_TEMP/native"
+          go -C connector build -o bin/web-sync .
+      - name: Exercise local stores
+        run: TEST_OPENBOARD="$RUNNER_TEMP/native/debug/openboard" node sync.test.mjs
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Test disposable Docker server
+        run: |
+          export ADMIN_PASSWORD="$(openssl rand -hex 32)"
+          docker compose up --build -d --wait
+          node docker.test.mjs
+      - if: failure()
+        run: ADMIN_PASSWORD=unused docker compose logs --tail 40

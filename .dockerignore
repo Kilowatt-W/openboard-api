@@ -1,0 +1,11 @@
+*
+!Cargo.toml
+!main.rs
+!index.html
+!style.css
+!app.jsx
+!sync.mjs
+!gateway.mjs
+!upstream.mjs
+!mcp.mjs
+!auth.test.mjs

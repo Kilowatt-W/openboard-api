@@ -1,0 +1,12 @@
+.test-ui/
+connector/bin/
+*.sqlite*
+*.zip
+AGENTS.md
+MEMORY.md
+GITHUB-DRAFT.md
+.env
+node_modules/
+target/
+upstream/
+dist/

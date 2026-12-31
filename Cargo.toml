@@ -1,0 +1,16 @@
+[package]
+name = "board"
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "board"
+path = "main.rs"
+
+[dependencies]
+openboard-core = { path = "upstream/core", default-features = false }
+axum = "0.8"
+tokio = { version = "1", features = ["full"] }
+tower-http = { version = "0.6", features = ["fs", "set-header"] }
+serde_json = "1"
+subtle = "2"

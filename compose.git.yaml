@@ -1,0 +1,9 @@
+services:
+  openboard:
+    volumes:
+      - type: bind
+        source: ${BOARD_REPOS:?Lokalen Repository-Ordner setzen}
+        target: /repos
+        read_only: true
+        bind:
+          create_host_path: false

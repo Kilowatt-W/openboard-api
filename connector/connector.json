@@ -1,0 +1,59 @@
+{
+  "id": "web-sync",
+  "name": "OpenBoard Web Sync",
+  "version": "0.1.0",
+  "homepage": "https://github.com/Kilowatt-W/openboard-api",
+  "run": {
+    "windows": "bin/web-sync.exe",
+    "macos": "bin/web-sync",
+    "linux": "bin/web-sync"
+  },
+  "mode": "schedule",
+  "every": "1m",
+  "permissions": [
+    "read",
+    "apply",
+    "write-tasks",
+    "network"
+  ],
+  "check": true,
+  "settings": [
+    {
+      "key": "server",
+      "type": "url",
+      "label": "OpenBoard Web URL",
+      "required": true,
+      "placeholder": "https://board.example.org"
+    },
+    {
+      "key": "token",
+      "type": "secret",
+      "label": "Personal API token",
+      "required": true
+    },
+    {
+      "key": "mode",
+      "label": "Workspace sync",
+      "type": "choice",
+      "options": [
+        "download",
+        "both"
+      ],
+      "default": "download",
+      "help": "All projects. Back up first. Both sends this entire local workspace to the server."
+    },
+    {
+      "key": "files",
+      "label": "Include attachments (max. 10 MiB each)",
+      "type": "toggle",
+      "default": true
+    },
+    {
+      "key": "deletes",
+      "label": "Propagate removal of previously synced attachments",
+      "type": "toggle",
+      "default": false
+    }
+  ],
+  "contract": 1
+}
