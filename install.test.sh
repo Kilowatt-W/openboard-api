@@ -44,3 +44,25 @@ if [[ "$OSTYPE" == linux* ]]; then
   [[ "$bind" == 0.0.0.0 && "$port" == 8100 ]]
   echo 'Network selection OK'
 fi
+target="$HOME/openboard-web"
+data_dir=''
+port=8123
+host=127.0.0.1
+bind=$host
+secret='do-not-print-this'
+SSH_CONNECTION='192.0.2.2 50000 192.0.2.4 2222'
+output=$(installation_summary)
+[[ "$output" == *'http://127.0.0.1:8123/health'* ]]
+[[ "$output" == *'-p 2222 -L 127.0.0.1:8123:127.0.0.1:8123'* ]]
+[[ "$output" == *'openboard-web_board'* && "$output" != *"$secret"* ]]
+data_dir="$tmp/board data"
+host=192.0.2.1
+bind=$host
+output=$(installation_summary)
+[[ "$output" == *'http://192.0.2.1:8123/'* && "$output" == *"$data_dir"* ]]
+[[ "$output" != *'ssh -N'* && "$output" != *'8090'* ]]
+host=127.0.0.1
+bind=0.0.0.0
+output=$(installation_summary)
+[[ "$output" == *'0.0.0.0:8123'* && "$output" != *'http://0.0.0.0'* ]]
+echo 'Summary output OK'

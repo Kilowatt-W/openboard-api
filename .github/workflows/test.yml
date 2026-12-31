@@ -21,6 +21,7 @@ jobs:
         env:
           STORAGE: ${{ matrix.storage }}
         run: |
+          set -o pipefail
           bash install.test.sh
           if [[ "$STORAGE" == bind ]]; then
             python3 -m http.server 8090 --bind 127.0.0.1 --directory "$RUNNER_TEMP" >/dev/null 2>&1 &
@@ -28,13 +29,16 @@ jobs:
             trap 'kill "$listener" || true' EXIT
             sleep 1
             kill -0 "$listener"
-            printf '2\n2\n%s\n1\n8090\n8091\n' "$RUNNER_TEMP/board data" | bash install.sh
+            printf '2\n2\n%s\n1\n8090\n8091\n' "$RUNNER_TEMP/board data" | bash install.sh | tee "$RUNNER_TEMP/summary.log"
             port=8091
           else
-            printf '2\n1\n\n\n' | bash install.sh
+            printf '2\n1\n\n\n' | bash install.sh | tee "$RUNNER_TEMP/summary.log"
             port=8090
           fi
           set -x
+          grep -Fq "http://127.0.0.1:$port/health  (ok)" "$RUNNER_TEMP/summary.log"
+          grep -Fq 'Installation erfolgreich' "$RUNNER_TEMP/summary.log"
+          grep -Fq 'SSH-Tunnel' "$RUNNER_TEMP/summary.log"
           cd /opt/openboard-web
           test -O .env
           test "$(stat -c %a .env)" = 600

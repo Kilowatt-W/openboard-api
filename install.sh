@@ -170,6 +170,76 @@ choose_network() {
   choose_port
 }
 
+installation_summary() {
+  local url="http://$host:$port" repo=https://github.com/Kilowatt-W/openboard-api
+  local address ssh_target ssh_port client_address client_port user
+  printf '\n============================================================\n'
+  printf '  OpenBoard Web 0.1.0 Preview 1 · Installation erfolgreich\n'
+  printf '============================================================\n'
+  printf '\nZUGRIFF\n'
+  printf '  Weboberfläche    %s/\n' "$url"
+  printf '  Status           %s/health  (ok)\n' "$url"
+  printf '  Bindung          %s:%s → Container-Port 8080\n' "$bind" "$port"
+  if [[ "$bind" == 0.0.0.0 ]]; then
+    printf '  Alle IPv4-Schnittstellen sind freigegeben. Mögliche Netzwerkadressen:\n'
+    while IFS= read -r address; do
+      [[ "$address" == *.* && "$address" != 127.* ]] || continue
+      printf '                   http://%s:%s/\n' "$address" "$port"
+    done < <(
+      if command -v ip >/dev/null; then
+        ip -o -4 addr show scope global | awk '$2 !~ /^(docker|br-|veth)/ {split($4,a,"/");print a[1]}'
+      else
+        hostname -I 2>/dev/null | tr ' ' '\n'
+      fi
+    )
+    printf '  Von anderen Geräten die erreichbare Server-IP verwenden.\n'
+  fi
+  if [[ "$bind" == 127.* ]]; then
+    printf '  Nur auf dem Docker-Host direkt erreichbar.\n'
+    user=$(id -un)
+    read -r client_address client_port ssh_target ssh_port <<< "${SSH_CONNECTION:-}"
+    [[ -n "$ssh_target" ]] || ssh_target=SERVER
+    [[ "$ssh_port" =~ ^[0-9]+$ ]] || ssh_port=22
+    printf '  SSH-Tunnel auf dem eigenen PC (SSH-Ziel ggf. anpassen):\n'
+    printf '  ssh -N -p %s -L 127.0.0.1:%s:%s:%s %q\n' "$ssh_port" "$port" "$bind" "$port" "$user@$ssh_target"
+    printf '  Danach im Browser auf dem PC: http://127.0.0.1:%s/\n' "$port"
+  else
+    printf '  Achtung: HTTP ist unverschlüsselt. Für externe Zugriffe HTTPS einrichten.\n'
+  fi
+  printf '\nERSTANMELDUNG\n'
+  printf '  Benutzer         admin\n'
+  printf '  Startpasswort    ADMIN_PASSWORD in %s/.env\n' "$target"
+  printf '  Nach dem Anmelden unter Benutzerverwaltung das Passwort ändern.\n'
+  printf '\nINSTALLATION UND DATEN\n'
+  printf '  Projektordner    %s\n' "$target"
+  printf '  Konfiguration    %s/compose.yaml und .env\n' "$target"
+  if [[ -n "$data_dir" ]]; then
+    printf '  Lokaler Ordner   %s → /data\n' "$data_dir"
+    printf '  Zusatzdatei      %s/compose.override.yaml (bei Updates behalten)\n' "$target"
+  else
+    printf '  Docker-Volume    openboard-web_board → /data\n'
+  fi
+  printf '  Daten im Container: /data/OpenBoard.sqlite, /data/accounts.sqlite\n'
+  printf '  Anhänge: /data/attachments/ · JSON-Sicherungen: /data/backups/\n'
+  printf '  Für vollständige Sicherungen den gesamten Inhalt von /data extern sichern.\n'
+  printf '\nVERWALTUNG\n'
+  printf '  cd %q\n' "$target"
+  printf '  docker compose ps\n'
+  printf '  docker compose logs --tail 100 -f openboard\n'
+  printf '  docker compose restart openboard\n'
+  printf '  docker compose stop\n'
+  printf '  docker compose start\n'
+  printf '\nLINKS UND DESKTOP-SYNC\n'
+  printf '  Projekt          %s\n' "$repo"
+  printf '  Installation     %s/blob/main/INSTALLATION.md\n' "$repo"
+  printf '  Downloads        %s/releases/tag/v0.1.0-preview.1\n' "$repo"
+  printf '  Connector        %s/tree/main/connector\n' "$repo"
+  printf '  Fehler melden    %s/issues\n' "$repo"
+  printf '  Persönliches Token unter Mein Konto bzw. Benutzerverwaltung erstellen.\n'
+  printf '  Für externe Desktop-Clients ist eine HTTPS-Adresse erforderlich.\n'
+  printf '============================================================\n'
+}
+
 main() {
   choose_root
   choose_storage
@@ -232,12 +302,9 @@ main() {
   docker compose ps
   host=$bind
   if [[ "$host" == 0.0.0.0 ]]; then host=127.0.0.1; fi
-  curl --noproxy '*' -fsS "http://$host:$port/health"
-  printf '\nOpenBoard Web läuft auf http://%s:%s (Bindung %s)\n' "$host" "$port" "$bind"
-  if [[ "$bind" == 0.0.0.0 ]]; then
-    printf 'Für andere Geräte die IP-Adresse des Servers und Port %s verwenden.\n' "$port"
-  fi
-  printf 'Erstanmeldung: admin · Passwort in %s/.env\n' "$target"
+  [[ "$(curl --noproxy '*' -fsS "http://$host:$port/health")" == ok ]] ||
+    fail 'Gesundheitsprüfung fehlgeschlagen. Bitte docker compose logs openboard prüfen.'
+  installation_summary
 }
 
 if [[ "$0" == "$BASH_SOURCE" ]]; then

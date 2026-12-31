@@ -87,7 +87,13 @@ Anschließend den TCP-Port eingeben. Enter übernimmt **8090**. Der Installer pr
 
 Die Auswahl wird als `BIND_ADDRESS` und `PORT` in der lokalen `.env` gespeichert. Nachträgliche Änderungen mit `docker compose up -d --wait` übernehmen. Die interaktive Prüfung gehört zum Linux-Installer. Beim direkten Aufruf von Compose prüft Docker selbst die Bindung.
 
-Nach erfolgreichem Start zeigt die Prüfung `ok`. Für spätere Befehle den angezeigten `cd`-Befehl verwenden, zum Beispiel `cd /opt/openboard-web` bei Auswahl 2. Bei abgebrochenem Build mit vorhandener `.env` direkt im Zielordner `docker compose up -d --build --wait` erneut ausführen.
+### Abschlussübersicht
+
+Sobald der Dienst `ok` zurückgibt, zeigt der Installer die passenden Links zu Weboberfläche und Statusprüfung, die Bind-Adresse, den gewählten Port, die Erstanmeldung sowie die tatsächlichen Installations- und Datenpfade. Bei lokaler Bindung enthält die Ausgabe einen SSH-Tunnelbefehl. Ersetze bei Bedarf `SERVER` und den Benutzernamen. Für alle IPv4-Schnittstellen werden mögliche Serveradressen aufgeführt. Die Erreichbarkeit hängt vom jeweiligen Netz und den Firewallregeln ab.
+
+Das Startpasswort wird nicht ausgegeben. Die Übersicht enthält außerdem Verwaltungsbefehle und Links zu Dokumentation, Connector, Downloads und Support.
+
+Für spätere Befehle den angezeigten `cd`-Befehl verwenden, zum Beispiel `cd /opt/openboard-web` bei Auswahl 2. Bei abgebrochenem Build mit vorhandener `.env` direkt im Zielordner `docker compose up -d --build --wait` erneut ausführen.
 
 ### 3. Im Browser öffnen
 
