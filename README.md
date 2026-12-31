@@ -1,5 +1,7 @@
 # OpenBoard Web
 
+> **[Schritt für Schritt installieren – Linux, Windows und Zugriff per SSH](https://github.com/Kilowatt-W/openboard-api/blob/main/INSTALLATION.md)**
+
 Deutsche Weboberfläche mit React, Node.js 24 für Konten und Zugriffsrechte sowie Axum für den unveränderten [Rust-Kern](https://github.com/igorsyrbu/openboard). Eigenständiges Projekt. Die MIT-Lizenz des Kerns liegt im Image unter /app/LICENSE.openboard.
 
 **Testversion 0.1.0** · [Connector-Pakete und Checksummen](https://github.com/Kilowatt-W/openboard-api/releases/tag/v0.1.0-preview.1) · [Connector-Anleitung](connector/README.md) · [Testläufe](https://github.com/Kilowatt-W/openboard-api/actions)
