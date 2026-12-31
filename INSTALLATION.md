@@ -53,7 +53,23 @@ bash install-openboard.sh
 
 Bei Auswahl 2 verwendet das Skript bei Bedarf `sudo` nur für den neuen Ordner und dessen Besitzrechte. Ein eigenes Basisverzeichnis muss bereits existieren und beschreibbar sein. Das Skript überschreibt keinen vorhandenen Zielordner. Es prüft außerdem, ob der Compose-Stack oder sein Volume bereits existiert.
 
-Der gewählte Ordner enthält die Projektdateien und die vertrauliche Datei `.env`. Datenbank, Konten und Anhänge bleiben im Docker-Volume `openboard-web_board`. Die Verzeichniswahl verschiebt keine bestehenden Daten.
+### Datenablage auswählen
+
+Nach dem Installationsordner fragt das Skript, wo OpenBoard seine Datenbanken, Konten, Anhänge und Sicherungen unter `/data` speichern soll.
+
+| Eingabe | Datenablage |
+|---|---|
+| Enter oder 1 | Docker verwaltet das benannte Volume `openboard-web_board`. |
+| 2 | Neuer lokaler Ordner. Enter übernimmt `data` unter dem Installationsordner, beispielsweise `/opt/openboard-web/data`. Alternativ einen absoluten Pfad wie `/srv/openboard-daten` eingeben. |
+| q | Abbrechen, bevor Dateien angelegt werden. |
+
+Beim lokalen Ordner muss das übergeordnete Verzeichnis bereits vorhanden und beschreibbar sein. Der Datenordner selbst darf noch nicht existieren. Nutze ein lokales Dateisystem auf dem Docker-Host. Lege die laufende SQLite-Datenbank nicht in einem synchronisierten Cloud-Ordner ab.
+
+Der Installer erzeugt für den lokalen Ordner eine `compose.override.yaml`. Sie bindet den Ordner unter `/data` ein. Die Anwendung läuft mit der numerischen Benutzer- und Gruppen-ID des installierenden Benutzers, bei Installation als root mit 10001:10001. Der Ordner erhält Modus 700. Diese Anleitung setzt einen lokalen Docker-Daemon ohne UID-Umsetzung voraus.
+
+Bewahre die Override-Datei bei Updates auf. Normale `docker compose`-Befehle im Installationsordner lesen sie automatisch. Falls du die optionale Git-Einbindung mit expliziten Dateien verwendest, starte die Ordnervariante mit `docker compose -f compose.yaml -f compose.override.yaml -f compose.git.yaml up -d --build --wait`.
+
+Die Wahl gilt für eine Neuinstallation. Ein Wechsel überträgt keine bestehenden Daten. Sichere immer den ganzen Inhalt von `/data` bei gestopptem Container und die `.env` separat. Die täglichen JSON-Dateien befinden sich am selben Speicherort wie die Datenbank.
 
 Nach erfolgreichem Start zeigt die Prüfung `ok`. Für spätere Befehle den angezeigten `cd`-Befehl verwenden, zum Beispiel `cd /opt/openboard-web` bei Auswahl 2. Bei abgebrochenem Build mit vorhandener `.env` direkt im Zielordner `docker compose up -d --build --wait` erneut ausführen.
 
@@ -115,7 +131,7 @@ Erwartet wird `ok`. Öffne [OpenBoard im Browser](http://127.0.0.1:8090).
 4. Führe im Installationsordner `docker compose restart openboard` aus. Sobald `docker compose ps` wieder einen gesunden Dienst zeigt, melde dich erneut an. Projekt, Karte und Notiz sollten noch vorhanden sein.
 5. Optional den [Desktop-Connector installieren](https://github.com/Kilowatt-W/openboard-api/tree/main/connector). Für den ersten Versuch ein leeres Desktop-Board und ein persönliches Lesetoken verwenden. Der Connector synchronisiert den gesamten Arbeitsbereich.
 
-Die Daten liegen im Docker-Volume `board` unter `/data`. Konten und Anhänge gehören zur vollständigen Sicherung. Den Befehl `docker compose down -v` vermeiden, da er das Volume löscht. [Sicherung und Wiederherstellung](https://github.com/Kilowatt-W/openboard-api#betrieb-und-sicherung)
+Die Daten liegen unter `/data` im Container. Unter Windows ist dafür standardmäßig das benannte Docker-Volume eingerichtet. Konten und Anhänge gehören zur vollständigen Sicherung. Den Befehl `docker compose down -v` vermeiden, da er das Volume löscht. [Sicherung und Wiederherstellung](https://github.com/Kilowatt-W/openboard-api#betrieb-und-sicherung)
 
 <a id="hilfe"></a>
 ## Fehler beheben

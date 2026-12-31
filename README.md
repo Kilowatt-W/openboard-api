@@ -34,7 +34,7 @@ Unter Windows in PowerShell im Projektordner starten
 .\Start-OpenBoard.ps1
 ```
 
-Unter Linux bei einer Neuinstallation [den Installationsordner auswählen](https://github.com/Kilowatt-W/openboard-api/blob/main/INSTALLATION.md#linux). Enter wählt `~/openboard-web`, Option 2 wählt `/opt/openboard-web` und Option 3 ein eigenes Basisverzeichnis. Die Daten bleiben im Docker-Volume.
+Unter Linux bei einer Neuinstallation [den Installationsordner auswählen](https://github.com/Kilowatt-W/openboard-api/blob/main/INSTALLATION.md#linux). Enter wählt `~/openboard-web`, Option 2 wählt `/opt/openboard-web` und Option 3 ein eigenes Basisverzeichnis. Anschließend wählst du ein Docker-Volume (Standard) oder einen lokalen Datenordner. Bei einem lokalen Ordner übernimmt Enter den Unterordner `data`. Bewahre die erzeugte `compose.override.yaml` bei Updates auf.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Kilowatt-W/openboard-api/main/install.sh -o install-openboard.sh &&
@@ -69,13 +69,13 @@ Textimport liest eine ausgewählte UTF-8-Datei mit einer Aufgabe pro Zeile, maxi
 
 ## Git und MCP
 
-Optional in .env BOARD_REPOS auf den absoluten Pfad eines Ordners mit vertrauenswürdigen Git-Arbeitskopien setzen. Mit `docker compose -f compose.yaml -f compose.git.yaml up -d --build --wait` starten. Unter Einstellungen den direkten Unterordner angeben. Der Containerbenutzer 10001 muss das Repository lesen dürfen und Git muss den Eigentümer akzeptieren. Nur benötigte Repositories einbinden. Commit-ID im Aufgabeneditor hinterlegen. Die Prüfung erfolgt lokal über den Kern. Keine Pushs.
+Optional in .env BOARD_REPOS auf den absoluten Pfad eines Ordners mit vertrauenswürdigen Git-Arbeitskopien setzen. Beim Docker-Volume mit `docker compose -f compose.yaml -f compose.git.yaml up -d --build --wait` starten. Beim lokalen Datenordner zusätzlich die Speicherdatei angeben, also `docker compose -f compose.yaml -f compose.override.yaml -f compose.git.yaml up -d --build --wait`. Unter Einstellungen den direkten Unterordner angeben. Der Containerbenutzer 10001 muss das Repository lesen dürfen und Git muss den Eigentümer akzeptieren. Nur benötigte Repositories einbinden. Commit-ID im Aufgabeneditor hinterlegen. Die Prüfung erfolgt lokal über den Kern. Keine Pushs.
 
 Der lokale MCP-Adapter läuft über stdio mit `node /absoluter/pfad/mcp.mjs` unter Node 24. OPENBOARD_USER und OPENBOARD_PASSWORD über die geschützte Umgebung des Clients für ein eigenes Lesekonto setzen. OPENBOARD_URL ist standardmäßig http://127.0.0.1:8090, für entfernte Ziele HTTPS verwenden. Der Adapter bietet Projekte, Aufgaben, Spalten, Suche und Verlauf an. OPENBOARD_WRITE=1 schaltet zusätzlich das Erstellen von Aufgaben frei, sofern das Konto schreiben darf. Keine Passwörter in Versionsverwaltung oder Chat eintragen. Grundlage ist die [MCP-Spezifikation](https://modelcontextprotocol.io/specification/2025-06-18/basic/lifecycle).
 
 ## Betrieb und Sicherung
 
-SQLite liegt im benannten Volume board unter /data/OpenBoard.sqlite. Konten liegen in /data/accounts.sqlite und Dateien unter /data/attachments. Der tägliche JSON-Export nach /data/backups wird beim Start und dann stündlich geprüft und für bis zu 30 Tage aufbewahrt. Er enthält weder Konten noch Anhangsdateien. Ein vollständiges Backup erfordert das ganze Volume. Beispiel für eine lokale Kopie mit neuem Zielordner bei gestopptem Container
+SQLite liegt im Container unter /data/OpenBoard.sqlite. Je nach Installationsauswahl entspricht /data dem Docker-Volume oder dem gewählten lokalen Ordner. Konten liegen in /data/accounts.sqlite und Dateien unter /data/attachments. Der tägliche JSON-Export nach /data/backups wird beim Start und dann stündlich geprüft und für bis zu 30 Tage aufbewahrt. Er enthält weder Konten noch Anhangsdateien. Ein vollständiges Backup erfordert das ganze Volume. Beispiel für eine lokale Kopie mit neuem Zielordner bei gestopptem Container
 
 ```sh
 docker compose stop

@@ -7,23 +7,43 @@ permissions:
   contents: read
 jobs:
   installer:
+    strategy:
+      fail-fast: false
+      matrix:
+        storage: [volume, bind]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Check directory selection and install the release in /opt
+      - name: Install release in /opt and check data persistence
+        env:
+          STORAGE: ${{ matrix.storage }}
         run: |
           bash install.test.sh
-          bash install.sh <<< 2
+          if [[ "$STORAGE" == bind ]]; then
+            printf '2\n2\n%s\n' "$RUNNER_TEMP/board data" | bash install.sh
+          else
+            printf '2\n1\n' | bash install.sh
+          fi
           set -x
-          stat -c '%a %U' /opt/openboard-web /opt/openboard-web/.env
-          test -O /opt/openboard-web/.env
-          test "$(stat -c %a /opt/openboard-web/.env)" = 600
+          cd /opt/openboard-web
+          test -O .env
+          test "$(stat -c %a .env)" = 600
           test "$(curl -fsS http://127.0.0.1:8090/health)" = ok
           curl -fsS http://127.0.0.1:8090/ | grep -q OpenBoard
-          if bash install.sh <<< 1; then exit 1; fi
+          container=$(docker compose ps -q openboard)
+          test "$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Type}}{{end}}{{end}}' "$container")" = "$STORAGE"
+          if [[ "$STORAGE" == bind ]]; then
+            test -s "$RUNNER_TEMP/board data/OpenBoard.sqlite"
+            test -s "$RUNNER_TEMP/board data/accounts.sqlite"
+          fi
+          docker compose exec -T openboard touch /data/test-marker
+          docker compose up -d --force-recreate --wait
+          docker compose exec -T openboard test -e /data/test-marker
+          cd "$GITHUB_WORKSPACE"
+          if printf '1\n1\n' | bash install.sh; then exit 1; fi
           test ! -e "$HOME/openboard-web"
   desktop:
     strategy:
