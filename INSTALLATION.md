@@ -71,6 +71,13 @@ Bewahre die Override-Datei bei Updates auf. Normale `docker compose`-Befehle im 
 
 Die Wahl gilt für eine Neuinstallation. Ein Wechsel überträgt keine bestehenden Daten. Sichere immer den ganzen Inhalt von `/data` bei gestopptem Container und die `.env` separat. Die täglichen JSON-Dateien befinden sich am selben Speicherort wie die Datenbank.
 
+### Wenn OpenBoard-Ressourcen vorhanden sind
+
+Der Installer zeigt vorhandene Volumes, Container (auch gestoppte) und Netzwerke für den vorgesehenen Projektnamen an. Auch bei lokaler Datenablage kann ein früheres Docker-Volume existieren. Das ist kein Grund, es zu löschen.
+
+- **Du möchtest die bestehenden Daten weiterverwenden?** Enter drücken und die bisherige Installation prüfen. Mit `docker compose ls -a` findest du vorhandene Compose-Projekte. Ein altes Volume kann auch ohne Container Daten enthalten.
+- **Du willst eine leere, getrennte Installation?** Mit `j` den vorgeschlagenen freien Namen bestätigen, beispielsweise `openboard-web-2`. Der Name wird in `.env` gespeichert. Die neue Instanz verwendet den gewählten lokalen Ordner oder ein eigenes Volume wie `openboard-web-2_board`. Vorhandene Daten werden weder gelöscht noch übernommen.
+
 ### Bind-Adresse und Port festlegen
 
 Der Installer fragt, ob OpenBoard wirklich nur lokal auf `127.0.0.1` erreichbar sein soll.

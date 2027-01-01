@@ -29,7 +29,8 @@ jobs:
             trap 'kill "$listener" || true' EXIT
             sleep 1
             kill -0 "$listener"
-            printf '2\n2\n%s\n1\n8090\n8091\n' "$RUNNER_TEMP/board data" | bash install.sh | tee "$RUNNER_TEMP/summary.log"
+            docker volume create openboard-web_board
+            printf '2\n2\n\nj\n1\n8090\n8091\n' | bash install.sh | tee "$RUNNER_TEMP/summary.log"
             port=8091
           else
             printf '2\n1\n\n\n' | bash install.sh | tee "$RUNNER_TEMP/summary.log"
@@ -49,8 +50,12 @@ jobs:
           container=$(docker compose ps -q openboard)
           test "$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Type}}{{end}}{{end}}' "$container")" = "$STORAGE"
           if [[ "$STORAGE" == bind ]]; then
-            test -s "$RUNNER_TEMP/board data/OpenBoard.sqlite"
-            test -s "$RUNNER_TEMP/board data/accounts.sqlite"
+            grep -qx 'COMPOSE_PROJECT_NAME=openboard-web-2' .env
+            grep -q 'Vorhandenes Volume: openboard-web_board' "$RUNNER_TEMP/summary.log"
+            test -s /opt/openboard-web/data/OpenBoard.sqlite
+            test -s /opt/openboard-web/data/accounts.sqlite
+            docker volume inspect openboard-web_board >/dev/null
+            test -z "$(docker ps -aq --filter volume=openboard-web_board)"
           fi
           docker compose exec -T openboard touch /data/test-marker
           docker compose up -d --force-recreate --wait

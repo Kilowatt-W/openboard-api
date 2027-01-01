@@ -46,6 +46,7 @@ if [[ "$OSTYPE" == linux* ]]; then
 fi
 target="$HOME/openboard-web"
 data_dir=''
+COMPOSE_PROJECT_NAME=openboard-web
 port=8123
 host=127.0.0.1
 bind=$host
@@ -66,3 +67,25 @@ bind=0.0.0.0
 output=$(installation_summary)
 [[ "$output" == *'0.0.0.0:8123'* && "$output" != *'http://0.0.0.0'* ]]
 echo 'Summary output OK'
+(
+  # Simulate the original conflict, then a second project with a stopped container.
+  docker() {
+    case "$*" in
+      'volume ls -q --filter name=^openboard-web_board$') echo openboard-web_board ;;
+      'ps -a --filter label=com.docker.compose.project=openboard-web-2 '*) echo 'old-board (Exited)' ;;
+      'network ls -q --filter name=^openboard-web-3_default$') echo 123 ;;
+      *) return 0 ;;
+    esac
+  }
+  data_dir=/opt/openboard-web/data
+  if (choose_project <<< '' >/dev/null 2>&1); then exit 1; fi
+  choose_project <<< j > "$tmp/project.log"
+  [[ "$COMPOSE_PROJECT_NAME" == openboard-web-4 ]]
+  grep -q 'openboard-web_board' "$tmp/project.log"
+  grep -q 'old-board (Exited)' "$tmp/project.log"
+  grep -q 'openboard-web-3_default' "$tmp/project.log"
+  docker() { return 0; }
+  choose_project </dev/null >/dev/null
+  [[ "$COMPOSE_PROJECT_NAME" == openboard-web ]]
+)
+echo 'Collision handling OK'

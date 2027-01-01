@@ -28,15 +28,49 @@ choose_root() {
   printf 'Installationsordner: %s\n' "$target"
 }
 
+choose_project() {
+  local project=openboard-web suffix=1 existing containers networks reply
+  while true; do
+    existing=$(docker volume ls -q --filter "name=^${project}_board$") || fail 'Volume-Prüfung fehlgeschlagen.'
+    containers=$(docker ps -a --filter "label=com.docker.compose.project=$project" --format '{{.Names}} ({{.Status}}) {{.Ports}}') || fail 'Container-Prüfung fehlgeschlagen.'
+    networks=$(docker network ls -q --filter "name=^${project}_default$") || fail 'Netzwerk-Prüfung fehlgeschlagen.'
+    if [[ -z "$existing$containers$networks" ]]; then break; fi
+    printf '\nDer Compose-Projektname %s ist belegt.\n' "$project"
+    if [[ -n "$existing" ]]; then
+      printf '  Vorhandenes Volume: %s\n' "$existing"
+    fi
+    if [[ -n "$containers" ]]; then
+      printf '  Vorhandene Container (auch gestoppte):\n%s\n' "$containers"
+    fi
+    if [[ -n "$networks" ]]; then
+      printf '  Vorhandenes Netzwerk: %s_default\n' "$project"
+    fi
+    suffix=$((suffix + 1))
+    project="openboard-web-$suffix"
+  done
+  if (( suffix > 1 )); then
+    printf 'Alle bisherigen Ressourcen bleiben unverändert. Es werden keine Daten übernommen.\n'
+    printf 'Neue, getrennte Installation als %s einrichten? [j/N] ' "$project"
+    IFS= read -r reply || fail 'Keine Bestätigung erhalten.'
+    case "$reply" in
+      j|J|ja|Ja|JA) ;;
+      *) fail 'Keine Neuinstallation. Vorhandene Installation und Sicherungen prüfen.' ;;
+    esac
+  fi
+  export COMPOSE_PROJECT_NAME="$project"
+  printf 'Compose-Projekt: %s\n' "$project"
+  if [[ -z "$data_dir" ]]; then printf 'Neues Datenvolume: %s_board\n' "$project"; fi
+}
+
 choose_storage() {
   printf 'Wo sollen Datenbank, Konten, Anhänge und Sicherungen liegen?\n'
-  printf '  1) Docker-Volume openboard-web_board [Standard]\n'
+  printf '  1) Docker-Volume [Standard]\n'
   printf '  2) Lokaler Ordner auf diesem Docker-Host\n  q) Abbrechen\n'
   printf 'Auswahl [1]: '
   IFS= read -r storage || fail 'Keine Eingabe erhalten.'
   data_dir=''
   case "$storage" in
-    ''|1) printf 'Datenablage: Docker-Volume openboard-web_board\n'; return ;;
+    ''|1) printf 'Datenablage: Docker-Volume\n'; return ;;
     2)
       printf 'Neuer absoluter Datenordner [%s/data]: ' "$target"
       IFS= read -r data_dir || fail 'Keine Eingabe erhalten.'
@@ -211,13 +245,14 @@ installation_summary() {
   printf '  Startpasswort    ADMIN_PASSWORD in %s/.env\n' "$target"
   printf '  Nach dem Anmelden unter Benutzerverwaltung das Passwort ändern.\n'
   printf '\nINSTALLATION UND DATEN\n'
+  printf '  Compose-Projekt  %s\n' "$COMPOSE_PROJECT_NAME"
   printf '  Projektordner    %s\n' "$target"
   printf '  Konfiguration    %s/compose.yaml und .env\n' "$target"
   if [[ -n "$data_dir" ]]; then
     printf '  Lokaler Ordner   %s → /data\n' "$data_dir"
     printf '  Zusatzdatei      %s/compose.override.yaml (bei Updates behalten)\n' "$target"
   else
-    printf '  Docker-Volume    openboard-web_board → /data\n'
+    printf '  Docker-Volume    %s_board → /data\n' "$COMPOSE_PROJECT_NAME"
   fi
   printf '  Daten im Container: /data/OpenBoard.sqlite, /data/accounts.sqlite\n'
   printf '  Anhänge: /data/attachments/ · JSON-Sicherungen: /data/backups/\n'
@@ -248,14 +283,10 @@ main() {
   done
   docker info >/dev/null || fail 'Docker ist nicht erreichbar.'
   docker compose version >/dev/null || fail 'Docker Compose fehlt.'
-  # A different installation path would still use this Compose project and volume.
-  export COMPOSE_PROJECT_NAME=openboard-web
   unset ADMIN_PASSWORD COMPOSE_FILE PORT BIND_ADDRESS
   endpoint=${DOCKER_HOST:-$(docker context inspect --format '{{.Endpoints.docker.Host}}')}
   [[ "$endpoint" == unix://* ]] || fail 'Für die lokale Portprüfung bitte direkt auf dem Docker-Host installieren.'
-  existing=$(docker volume ls -q --filter 'name=^openboard-web_board$')
-  containers=$(docker ps -aq --filter 'label=com.docker.compose.project=openboard-web')
-  [[ -z "$existing$containers" ]] || fail 'OpenBoard-Volume oder Container schon vorhanden. Bestehende Installation prüfen.'
+  choose_project
 
   choose_network
   archive=$(mktemp)
@@ -281,7 +312,8 @@ main() {
   sed -i 's/127\.0\.0\.1:${PORT:-8090}:8080/${BIND_ADDRESS:-127.0.0.1}:${PORT:-8090}:8080/' compose.yaml
   grep -Fq '${BIND_ADDRESS:-127.0.0.1}:${PORT:-8090}:8080' compose.yaml || fail 'Portzuordnung nicht erkannt.'
   secret=$(openssl rand -hex 24)
-  printf 'ADMIN_PASSWORD=%s\n' "$secret" > .env
+  printf 'COMPOSE_PROJECT_NAME=%s\n' "$COMPOSE_PROJECT_NAME" > .env
+  printf 'ADMIN_PASSWORD=%s\n' "$secret" >> .env
   printf 'BIND_ADDRESS=%s\nPORT=%s\n' "$bind" "$port" >> .env
   chmod 600 .env
   unset secret
