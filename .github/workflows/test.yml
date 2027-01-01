@@ -48,8 +48,12 @@ jobs:
             echo "9d3e515c742b5ba0172fa1a2ca81cd2a34ae6e93e2842f1da9a81054f2c202d1  $RUNNER_TEMP/old.zip" | sha256sum -c -
             unzip -oq "$RUNNER_TEMP/old.zip" gateway.mjs app.jsx style.css compose.yaml Dockerfile Cargo.toml auth.test.mjs ui.test.cjs
             sed -i 's/127\.0\.0\.1:${PORT:-8090}:8080/${BIND_ADDRESS:-127.0.0.1}:${PORT:-8090}:8080/' compose.yaml
-            bash "$GITHUB_WORKSPACE/install.sh" --update <<< j
           fi
+          test -x update.sh
+          cmp update.sh "$GITHUB_WORKSPACE/update.sh"
+          bash "$GITHUB_WORKSPACE/install.sh" --update <<< j
+          cmp .env backups/*/.env
+          (cd backups/* && sha256sum -c SHA256SUMS && tar -xzf data.tar.gz && test -s data/accounts.sqlite && test -s data/OpenBoard.sqlite)
           docker compose images | grep '0.3.0'
           test "$(stat -c %a .env)" = 600
           grep -qx "PORT=$port" .env

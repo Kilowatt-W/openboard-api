@@ -1,3 +1,4 @@
+/backups/
 .test-ui/
 connector/bin/
 *.sqlite*

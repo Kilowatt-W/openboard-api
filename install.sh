@@ -487,12 +487,48 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 installer=$(mktemp)
 trap 'rm -f -- "$installer"' EXIT
 curl -fsSL https://raw.githubusercontent.com/Kilowatt-W/openboard-api/main/install.sh -o "$installer"
-grep -q '^update_web()' "$installer" || { echo 'Update-Installer nicht verfügbar.' >&2; exit 1; }
+grep -q '^backup_web()' "$installer" || { echo 'Update-Installer nicht verfügbar.' >&2; exit 1; }
 bash "$installer" --update
 UPDATER
   )
   chmod 700 update.sh
 }
+
+backup_web() (
+  set -euo pipefail
+  local id=$1 src dest
+  src=$(docker inspect -f '{{range .Mounts}}{{.Source}}{{end}}' "$id")
+  [[ ! -L backups ]] || fail 'Backup-Verzeichnis darf kein Link sein.'
+  case "$(pwd -P)/backups/" in "$src/"*) fail 'Backup-Ziel liegt im Datenordner.' ;; esac
+  mkdir -p backups
+  dest=$(mktemp -d "backups/$(date -u +%Y%m%dT%H%M%SZ)-XXXXXXXX")
+  printf 'Sichere .env und /data unter %s/%s ...\n' "$PWD" "$dest"
+  cp .env "$dest/.env"
+  chmod 600 "$dest/.env"
+  cmp .env "$dest/.env"
+  for f in compose.yaml compose.override.yaml; do
+    if [[ -f "$f" ]]; then cp "$f" "$dest/"; fi
+  done
+  trap 'docker start "$id" >/dev/null || echo "Neustart fehlgeschlagen. Bitte docker compose start openboard ausführen." >&2' EXIT
+  docker stop -t 60 "$id" >/dev/null
+  docker cp "$id:/data" - | gzip > "$dest/data.tar.gz.part"
+  docker start "$id" >/dev/null
+  trap - EXIT
+  gzip -t "$dest/data.tar.gz.part"
+  python3 - "$dest/data.tar.gz.part" <<'PY'
+import sys,tarfile
+with tarfile.open(sys.argv[1], 'r|gz') as archive:
+    required={'data/accounts.sqlite','data/OpenBoard.sqlite'}
+    for member in archive:
+        if member.isfile() and member.size:
+            required.discard(member.name)
+    if required:
+        sys.exit('Backup unvollständig: '+', '.join(sorted(required)))
+PY
+  mv "$dest/data.tar.gz.part" "$dest/data.tar.gz"
+  (cd "$dest"; sha256sum .env data.tar.gz compose*.yaml > SHA256SUMS; sha256sum -c SHA256SUMS)
+  printf 'Geprüftes Backup: %s/%s\n' "$PWD" "$dest"
+)
 
 update_web() {
   [[ -f .env && -f compose.yaml && -f gateway.mjs ]] || fail 'Im OpenBoard-Installationsordner starten.'
@@ -504,7 +540,7 @@ update_web() {
   mounts=$(docker inspect -f '{{range .Mounts}}{{println .Destination}}{{end}}' "$current")
   [[ "$mounts" == /data ]] || fail 'Zusätzliche Einbindungen gefunden. Bitte manuell aktualisieren.'
   printf 'OpenBoard Web 0.3.0 in %s einspielen und Container neu erstellen?\n' "$PWD"
-  printf 'Daten und .env bleiben bestehen. Externe Sicherung erstellt? [j/N] '
+  printf 'Für das automatische Backup von /data und .env wird der Container kurz gestoppt. Fortfahren? [j/N] '
   IFS= read -r reply || fail 'Keine Bestätigung erhalten.'
   case "$reply" in j|J|ja|Ja|JA) ;; *) fail 'Keine Änderung.' ;; esac
   fetch_release
@@ -512,6 +548,7 @@ update_web() {
   trap 'rm -f -- "$archive" "$previous"' EXIT
   curl -fsSL -o "$previous" https://github.com/Kilowatt-W/openboard-api/releases/download/v0.1.0-preview.1/OpenBoard-Web.zip
   [[ "$(sha256sum < "$previous")" == '9d3e515c742b5ba0172fa1a2ca81cd2a34ae6e93e2842f1da9a81054f2c202d1  -' ]] || fail 'Preview-Prüfsumme stimmt nicht.'
+  backup_web "$current"
   python3 - "$previous" "$archive" <<'PY'
 from pathlib import Path
 from zipfile import ZipFile

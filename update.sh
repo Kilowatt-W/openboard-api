@@ -9,5 +9,5 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 installer=$(mktemp)
 trap 'rm -f -- "$installer"' EXIT
 curl -fsSL https://raw.githubusercontent.com/Kilowatt-W/openboard-api/main/install.sh -o "$installer"
-grep -q '^update_web()' "$installer" || { echo 'Update-Installer nicht verfügbar.' >&2; exit 1; }
+grep -q '^backup_web()' "$installer" || { echo 'Update-Installer nicht verfügbar.' >&2; exit 1; }
 bash "$installer" --update
