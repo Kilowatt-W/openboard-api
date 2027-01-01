@@ -42,6 +42,7 @@ jobs:
           grep -Fq 'SSH-Tunnel' "$RUNNER_TEMP/summary.log"
           cd /opt/openboard-web
           test -O .env
+          test -x restore.sh
           grep -qx 'MIN_PASSWORD_LENGTH=10' .env
           if [[ "$STORAGE" == bind ]]; then
             curl -fsSL https://github.com/Kilowatt-W/openboard-api/releases/download/v0.1.0-preview.1/OpenBoard-Web.zip -o "$RUNNER_TEMP/old.zip"
@@ -51,10 +52,18 @@ jobs:
           fi
           test -x update.sh
           cmp update.sh "$GITHUB_WORKSPACE/update.sh"
+          mv restore.sh "$RUNNER_TEMP/restore-reference"
           bash "$GITHUB_WORKSPACE/install.sh" --update <<< j
+          cmp restore.sh "$RUNNER_TEMP/restore-reference"
           cmp .env backups/*/.env
-          (cd backups/* && sha256sum -c SHA256SUMS && tar -xzf data.tar.gz && test -s data/accounts.sqlite && test -s data/OpenBoard.sqlite)
-          docker compose images | grep '0.3.0'
+          docker compose exec -T openboard touch /data/after-snapshot
+          echo '# after-snapshot' >> .env
+          printf '1\nRESTORE 1\n' | bash restore.sh
+          docker compose exec -T openboard test ! -e /data/after-snapshot
+          if grep -q after-snapshot .env; then exit 1; fi
+          test "$(find backups -name SHA256SUMS | wc -l)" = 2
+          (cd "$(ls -d backups/* | head -1)" && sha256sum -c SHA256SUMS && tar -xzf data.tar.gz && test -s data/accounts.sqlite && test -s data/OpenBoard.sqlite)
+          docker compose images | grep '0.3.1'
           test "$(stat -c %a .env)" = 600
           grep -qx "PORT=$port" .env
           grep -qx 'BIND_ADDRESS=127.0.0.1' .env

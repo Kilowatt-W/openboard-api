@@ -4,7 +4,7 @@
 
 Deutsche Weboberfläche mit React, Node.js 24 für Konten und Zugriffsrechte sowie Axum für den unveränderten [Rust-Kern](https://github.com/igorsyrbu/openboard). Eigenständiges Projekt. Die MIT-Lizenz des Kerns liegt im Image unter /app/LICENSE.openboard.
 
-**Testversion 0.3.0** · [Pakete und Checksummen](https://github.com/Kilowatt-W/openboard-api/releases/tag/v0.3.0) · [Connector-Anleitung](connector/README.md) · [Testläufe](https://github.com/Kilowatt-W/openboard-api/actions)
+**Testversion 0.3.1** · [Pakete und Checksummen](https://github.com/Kilowatt-W/openboard-api/releases/tag/v0.3.1) · [Connector-Anleitung](connector/README.md) · [Testläufe](https://github.com/Kilowatt-W/openboard-api/actions)
 
 ## Desktop-Clients synchronisieren
 
@@ -45,7 +45,7 @@ bash install-openboard.sh
 
 Die Mindestlänge für neue Passwörter ist über `MIN_PASSWORD_LENGTH=10` in .env konfigurierbar (10 bis 256). Die Anmeldung mit bereits gespeicherten Passwörtern bleibt unabhängig davon möglich. [Update und Passwortwiederherstellung](https://github.com/Kilowatt-W/openboard-api/blob/main/INSTALLATION.md#passwortlänge-und-update-von-preview-1)
 
-Das Skript erzeugt .env nur, wenn die Datei fehlt. [OpenBoard öffnen](http://localhost:8090) und bei der ersten Anmeldung **admin** und das zufällige ADMIN_PASSWORD aus .env verwenden. Unter Benutzerverwaltung das eigene Passwort ändern. ADMIN_PASSWORD wird nur bei leerer Kontendatenbank verwendet. Änderungen an .env setzen kein bestehendes Konto zurück. Einen zweiten Admin als Ausfallschutz einrichten. Für den Hostport PORT in .env ändern. Das aktuelle Compose-Setup unterstützt auch BIND_ADDRESS (Standard 127.0.0.1). Das Compose-Image wird als `openboard-web:0.3.0` lokal gebaut. Der Footer verlinkt dieses Webprojekt und das unabhängige Originalprojekt.
+Das Skript erzeugt .env nur, wenn die Datei fehlt. [OpenBoard öffnen](http://localhost:8090) und bei der ersten Anmeldung **admin** und das zufällige ADMIN_PASSWORD aus .env verwenden. Unter Benutzerverwaltung das eigene Passwort ändern. ADMIN_PASSWORD wird nur bei leerer Kontendatenbank verwendet. Änderungen an .env setzen kein bestehendes Konto zurück. Einen zweiten Admin als Ausfallschutz einrichten. Für den Hostport PORT in .env ändern. Das aktuelle Compose-Setup unterstützt auch BIND_ADDRESS (Standard 127.0.0.1). Das Compose-Image wird als `openboard-web:0.3.1` lokal gebaut. Der Footer verlinkt dieses Webprojekt und das unabhängige Originalprojekt.
 
 Für Zugriff von außen einen SSH-Tunnel wie `ssh -L 8090:127.0.0.1:8090 benutzer@server` oder einen HTTPS-Reverse-Proxy auf dem Host mit Weiterleitung des Authorization-Headers einsetzen. Port 8081 ist nur innerhalb des Containers für den Rust-Dienst bestimmt. Niemals separat freigeben. Eine Instanz pro Volume verwenden.
 
@@ -81,6 +81,8 @@ Der lokale MCP-Adapter läuft über stdio mit `node /absoluter/pfad/mcp.mjs` unt
 
 ## Betrieb und Sicherung
 
+[Vorhandenes Backup mit `bash restore.sh` auswählen und wiederherstellen](INSTALLATION.md#sicherung-wiederherstellen)
+
 SQLite liegt im Container unter /data/OpenBoard.sqlite. Je nach Installationsauswahl entspricht /data dem Docker-Volume oder dem gewählten lokalen Ordner. Konten liegen in /data/accounts.sqlite und Dateien unter /data/attachments. Der tägliche JSON-Export nach /data/backups wird beim Start und dann stündlich geprüft und für bis zu 30 Tage aufbewahrt. Er enthält weder Konten noch Anhangsdateien. Ein vollständiges Backup erfordert das ganze Volume. Beispiel für eine lokale Kopie mit neuem Zielordner bei gestopptem Container
 
 ```sh
@@ -97,7 +99,7 @@ Kopien extern schützen. .env separat sichern. Wiederherstellung zuerst isoliert
 
 Beim Öffnen des Arbeitsbereichs prüft der Server für Administratoren den Hauptzweig main und das jüngste veröffentlichte Release von igorsyrbu/openboard. Bei geöffneter Seite fragt die Oberfläche stündlich nach. Der Server speichert die Antwort sechs Stunden im Arbeitsspeicher. „Jetzt prüfen“ umgeht diesen Cache nach mindestens einer Minute. GitHub erhält nur öffentliche Versionsabfragen, keine Projektinhalte oder Kontendaten. Bei Ausfall bleibt das Board nutzbar.
 
-Die Anzeige verlinkt den Vergleich mit dem tatsächlich gebauten Commit sowie die Release-Notizen. Auch Änderungen an Desktop-Oberflächen und Dokumentation zählen. Das Board installiert nichts automatisch. Der jetzige Build verwendet 7d1d3b1a04468000fb38454bdf042a5cc9361778, 26 Commits nach v0.3.0. Bei der Übernahme eines neuen Releases zusätzlich OPENBOARD_RELEASE im Dockerfile auf dessen geprüften Tag setzen. Nach dem Neubau zeigen bereits offene Tabs die neue Version nach erneuter Anmeldung.
+Die Anzeige verlinkt den Vergleich mit dem tatsächlich gebauten Commit sowie die Release-Notizen. Auch Änderungen an Desktop-Oberflächen und Dokumentation zählen. Das Board installiert nichts automatisch. Der jetzige Build verwendet 24ebdf1b2404a9060c32a4192339c80c792fae20, 33 Commits nach v0.3.0. Bei der Übernahme eines neuen Releases zusätzlich OPENBOARD_RELEASE im Dockerfile auf dessen geprüften Tag setzen. Nach dem Neubau zeigen bereits offene Tabs die neue Version nach erneuter Anmeldung.
 
 ## Updates und Tests
 

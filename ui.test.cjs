@@ -43,7 +43,7 @@ const address=s=>'http://127.0.0.1:'+s.address().port
  }
  await page.goto(address(web))
  await login('admin')
- await page.getByText('OpenBoard Web · v0.3.0').waitFor()
+ await page.getByText('OpenBoard Web · v0.3.1').waitFor()
  assert.deepEqual(await page.locator('footer a').evaluateAll(nodes=>nodes.map(a=>a.href)),['https://github.com/Kilowatt-W/openboard-api','https://github.com/igorsyrbu/openboard'])
  await page.waitForSelector('.upstream.available')
  assert.equal(await page.locator('.upstream a').count(),2)

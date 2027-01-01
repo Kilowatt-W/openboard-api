@@ -1,6 +1,6 @@
 # OpenBoard Web mit Docker Compose installieren
 
-Diese Anleitung gilt für **[OpenBoard Web 0.3.0](https://github.com/Kilowatt-W/openboard-api/releases/tag/v0.3.0)** aus dem Community-Projekt Kilowatt-W/openboard-api. Zum Ausprobieren reichen die Webanwendung und ein Browser. Den Desktop-Connector kannst du später hinzufügen.
+Diese Anleitung gilt für **[OpenBoard Web 0.3.1](https://github.com/Kilowatt-W/openboard-api/releases/tag/v0.3.1)** aus dem Community-Projekt Kilowatt-W/openboard-api. Zum Ausprobieren reichen die Webanwendung und ein Browser. Den Desktop-Connector kannst du später hinzufügen.
 
 **Wo soll OpenBoard laufen?**
 
@@ -143,7 +143,7 @@ Weiter zur [Erstanmeldung](#test).
 ## B. Lokaler Windows-PC
 
 1. [Docker Desktop für Windows installieren](https://docs.docker.com/desktop/setup/install/windows-install/), starten und Linux-Container verwenden.
-2. [OpenBoard-Web.zip herunterladen](https://github.com/Kilowatt-W/openboard-api/releases/download/v0.3.0/OpenBoard-Web.zip) und im Downloadordner speichern.
+2. [OpenBoard-Web.zip herunterladen](https://github.com/Kilowatt-W/openboard-api/releases/download/v0.3.1/OpenBoard-Web.zip) und im Downloadordner speichern.
 3. PowerShell öffnen. Der folgende Block erwartet die ZIP im Standard-Downloadordner und legt einen neuen Ordner unter deinem Benutzerprofil an.
 
 ```powershell
@@ -155,7 +155,7 @@ if ($LASTEXITCODE) { throw 'Docker Compose fehlt.' }
 $zip = Join-Path $HOME 'Downloads\OpenBoard-Web.zip'
 $target = Join-Path $HOME 'openboard-web'
 if (Test-Path -LiteralPath $target) { throw 'Zielordner existiert bereits.' }
-$sums = (Invoke-RestMethod 'https://github.com/Kilowatt-W/openboard-api/releases/download/v0.3.0/SHA256SUMS')
+$sums = (Invoke-RestMethod 'https://github.com/Kilowatt-W/openboard-api/releases/download/v0.3.1/SHA256SUMS')
 $expected = [regex]::Match([string]$sums, '(?m)^([a-f0-9]{64})  OpenBoard-Web\.zip\r?$').Groups[1].Value
 if (!$expected -or (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) { throw 'Prüfsumme stimmt nicht.' }
 Expand-Archive -LiteralPath $zip -DestinationPath $target
@@ -187,6 +187,25 @@ Die Daten liegen unter `/data` im Container. Unter Windows ist dafür standardm�
 
 <a id="hilfe"></a>
 ## Fehler beheben
+
+### Sicherung wiederherstellen
+
+Ab Web 0.3.1 liegt `restore.sh` neben `compose.yaml`. Eine ältere Installation zuerst mit `bash update.sh` aktualisieren. Für die Wiederherstellung muss die lokale Standardinstallation laufen. Das Skript benötigt Bash, Docker Compose, Python 3, gzip, sha256sum und flock. Plane Platz für eine weitere Sicherung und den entpackten Datenbestand ein.
+
+```bash
+cd /opt/openboard-web
+bash restore.sh
+```
+
+1. Vorher alle Desktop-Connectoren pausieren, damit lokale Änderungen den zurückgespielten Stand nicht gleich wieder überschreiben. Nur eigene vertrauenswürdige Sicherungen verwenden.
+2. Unter `backups/` gefundene Sicherungen erscheinen mit UTC-Zeit und Archivgröße, die neueste zuerst. Nummer eingeben oder mit `q` abbrechen.
+3. Das Skript prüft Prüfsummen, Archivpfade, beide SQLite-Dateiköpfe und die Compose-Projektzuordnung. Für Auswahl 2 zum Beispiel exakt `RESTORE 2` eingeben.
+4. Der Container stoppt. Vor dem Austausch erstellt das Skript eine neue vollständige Sicherung des bisherigen Zustands. Bei einem Fehler dieser Sicherung bricht es ab. Die Daten werden vor dem Austausch im bestehenden Volume oder Datenordner entpackt.
+5. Nach erfolgreicher Gesundheitsprüfung mit den damaligen Zugangsdaten anmelden. Projekte, Anhänge, Token und Benutzer prüfen. Alte Tokens können wieder gültig sein. Nicht mehr benötigte Tokens widerrufen und Desktop-Daten vor erneutem Sync abgleichen.
+
+**Umfang** – Das gesamte Verzeichnis `/data` und die Datei `.env` werden ersetzt. Damit gelten auch wieder der damalige Port und die damalige Bindung. Der aktuelle Programmstand, die Compose-Dateien und die Speicherart bleiben erhalten. Die Sicherung ist kein Versions-Downgrade.
+
+Falls der Start scheitert, mit `docker compose ps -a` und `docker compose logs --tail 50 openboard` prüfen, ob beispielsweise der alte Port belegt ist. Gegebenenfalls `.env` korrigieren und `docker compose up -d --wait` ausführen. Für die Rückkehr zum vorherigen Zustand bei laufendem Stack die vor dem Restore erzeugte Sicherung auswählen. Bei ausgefallenem Stack die manuelle Wiederherstellung im folgenden Abschnitt nutzen.
 
 ### Updates mit update.sh
 

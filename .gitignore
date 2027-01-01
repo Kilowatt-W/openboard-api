@@ -1,3 +1,5 @@
+/.openboard-maintenance.lock
+/.env.restore.*
 /backups/
 .test-ui/
 connector/bin/

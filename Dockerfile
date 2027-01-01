@@ -1,4 +1,4 @@
-ARG CORE_REV=7d1d3b1a04468000fb38454bdf042a5cc9361778
+ARG CORE_REV=24ebdf1b2404a9060c32a4192339c80c792fae20
 FROM node:22-bookworm-slim AS ui
 WORKDIR /ui
 RUN npm install --no-audit --no-fund react@19.1.1 react-dom@19.1.1 esbuild@0.25.9
@@ -14,7 +14,7 @@ COPY main.rs .
 RUN cargo test --release --bin board && cargo build --release
 
 FROM node:24-bookworm-slim
-LABEL org.opencontainers.image.version="0.3.0" org.opencontainers.image.source="https://github.com/Kilowatt-W/openboard-api"
+LABEL org.opencontainers.image.version="0.3.1" org.opencontainers.image.source="https://github.com/Kilowatt-W/openboard-api"
 RUN apt-get update && apt-get install -y --no-install-recommends curl git && rm -rf /var/lib/apt/lists/* && mkdir /data && chown 10001:10001 /data
 WORKDIR /app
 COPY --from=build /src/target/release/board /app/board

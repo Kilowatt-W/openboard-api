@@ -88,7 +88,7 @@ export function gateway(file,initial,core,key,updates=monitor(process.env.OPENBO
    check(role==='admin',403)
    return updates(a.force===true)
   }
-  if(method==='me')return {name,role,version,minPasswordLength,webVersion:'0.3.0'}
+  if(method==='me')return {name,role,version,minPasswordLength,webVersion:'0.3.1'}
   if(method==='logout')return sessions.delete(token)
   if(method==='password'){
    validate(a.password)
