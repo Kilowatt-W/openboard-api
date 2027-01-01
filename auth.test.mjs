@@ -97,3 +97,43 @@ test('Originalversion, Releases, Cache und Ausfall',async()=>{
  assert.equal(result.newRelease,false)
  assert.equal((await monitor(rev,tag,async()=>{throw Error()})()).offline,true)
 })
+test('Password policy: default 10, configurable, existing logins unaffected',async t=>{
+ const previous=process.env.MIN_PASSWORD_LENGTH
+ const dir=mkdtempSync(join(tmpdir(),'board-policy-'))
+ const file=join(dir,'accounts.sqlite')
+ let web
+ const start=async()=>{
+  web=gateway(file,'0123456789','http://127.0.0.1:0','unused')
+  await new Promise(resolve=>web.listen(0,'127.0.0.1',resolve))
+ }
+ const stop=()=>new Promise(resolve=>web.close(resolve))
+ t.after(async()=>{
+  if(web?.listening)await stop()
+  if(previous===undefined)delete process.env.MIN_PASSWORD_LENGTH
+  else process.env.MIN_PASSWORD_LENGTH=previous
+  rmSync(dir,{recursive:true})
+ })
+ async function call(method,args={},token='',status=200){
+  const res=await fetch('http://127.0.0.1:'+web.address().port+'/api/'+method,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(args)})
+  assert.equal(res.status,status,method)
+  return (await res.json()).ok
+ }
+ delete process.env.MIN_PASSWORD_LENGTH
+ await start()
+ const login=async()=>(await call('login',{name:'admin',password:'0123456789'})).token
+ let token=await login()
+ assert.equal((await call('me',{},token)).minPasswordLength,10)
+ const create={name:'testuser',role:'viewer',active:true,create:true}
+ await call('save_user',{...create,password:'123456789'},token,400)
+ await call('save_user',{...create,password:'1234567890'},token)
+ await stop()
+ process.env.MIN_PASSWORD_LENGTH='14'
+ await start()
+ token=await login()
+ assert.equal((await call('me',{},token)).minPasswordLength,14)
+ await call('password',{current:'0123456789',password:'1234567890123'},token,400)
+ await call('password',{current:'0123456789',password:'12345678901234'},token)
+ await stop()
+ process.env.MIN_PASSWORD_LENGTH='9'
+ assert.throws(()=>gateway(file,'unused','unused','unused'),/MIN_PASSWORD_LENGTH/)
+})

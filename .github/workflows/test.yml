@@ -42,6 +42,15 @@ jobs:
           grep -Fq 'SSH-Tunnel' "$RUNNER_TEMP/summary.log"
           cd /opt/openboard-web
           test -O .env
+          grep -qx 'MIN_PASSWORD_LENGTH=10' .env
+          if [[ "$STORAGE" == bind ]]; then
+            curl -fsSL https://github.com/Kilowatt-W/openboard-api/releases/download/v0.1.0-preview.1/OpenBoard-Web.zip -o "$RUNNER_TEMP/old.zip"
+            echo "9d3e515c742b5ba0172fa1a2ca81cd2a34ae6e93e2842f1da9a81054f2c202d1  $RUNNER_TEMP/old.zip" | sha256sum -c -
+            unzip -oq "$RUNNER_TEMP/old.zip" gateway.mjs app.jsx style.css compose.yaml Dockerfile Cargo.toml auth.test.mjs ui.test.cjs
+            sed -i 's/127\.0\.0\.1:${PORT:-8090}:8080/${BIND_ADDRESS:-127.0.0.1}:${PORT:-8090}:8080/' compose.yaml
+            bash "$GITHUB_WORKSPACE/install.sh" --update <<< j
+          fi
+          docker compose images | grep '0.3.0'
           test "$(stat -c %a .env)" = 600
           grep -qx "PORT=$port" .env
           grep -qx 'BIND_ADDRESS=127.0.0.1' .env
@@ -59,7 +68,7 @@ jobs:
           fi
           bash "$GITHUB_WORKSPACE/install.sh" --check-admin | grep 'stimmt mit'
           set +x
-          sed -i "s/^ADMIN_PASSWORD=.*/ADMIN_PASSWORD=$(openssl rand -hex 24)/" .env
+          sed -i "s/^ADMIN_PASSWORD=.*/ADMIN_PASSWORD=$(openssl rand -hex 5)/" .env
           set -x
           bash "$GITHUB_WORKSPACE/install.sh" --check-admin | grep 'stimmt NICHT'
           if bash "$GITHUB_WORKSPACE/install.sh" --reset-admin <<< nein; then exit 1; fi
@@ -68,6 +77,7 @@ jobs:
           docker compose exec -T openboard touch /data/test-marker
           docker compose up -d --force-recreate --wait
           docker compose exec -T openboard test -e /data/test-marker
+          container=$(docker compose ps -q openboard)
           cd "$GITHUB_WORKSPACE"
           if printf '1\n1\n' | bash install.sh; then exit 1; fi
           test ! -e "$HOME/openboard-web"

@@ -1,6 +1,6 @@
 # OpenBoard Web mit Docker Compose installieren
 
-Diese Anleitung gilt für **[OpenBoard Web 0.1.0 Preview 1](https://github.com/Kilowatt-W/openboard-api/releases/tag/v0.1.0-preview.1)** aus dem Community-Projekt Kilowatt-W/openboard-api. Zum Ausprobieren reichen die Webanwendung und ein Browser. Den Desktop-Connector kannst du später hinzufügen.
+Diese Anleitung gilt für **[OpenBoard Web 0.3.0](https://github.com/Kilowatt-W/openboard-api/releases/tag/v0.3.0)** aus dem Community-Projekt Kilowatt-W/openboard-api. Zum Ausprobieren reichen die Webanwendung und ein Browser. Den Desktop-Connector kannst du später hinzufügen.
 
 **Wo soll OpenBoard laufen?**
 
@@ -143,7 +143,7 @@ Weiter zur [Erstanmeldung](#test).
 ## B. Lokaler Windows-PC
 
 1. [Docker Desktop für Windows installieren](https://docs.docker.com/desktop/setup/install/windows-install/), starten und Linux-Container verwenden.
-2. [OpenBoard-Web.zip herunterladen](https://github.com/Kilowatt-W/openboard-api/releases/download/v0.1.0-preview.1/OpenBoard-Web.zip) und im Downloadordner speichern.
+2. [OpenBoard-Web.zip herunterladen](https://github.com/Kilowatt-W/openboard-api/releases/download/v0.3.0/OpenBoard-Web.zip) und im Downloadordner speichern.
 3. PowerShell öffnen. Der folgende Block erwartet die ZIP im Standard-Downloadordner und legt einen neuen Ordner unter deinem Benutzerprofil an.
 
 ```powershell
@@ -155,7 +155,9 @@ if ($LASTEXITCODE) { throw 'Docker Compose fehlt.' }
 $zip = Join-Path $HOME 'Downloads\OpenBoard-Web.zip'
 $target = Join-Path $HOME 'openboard-web'
 if (Test-Path -LiteralPath $target) { throw 'Zielordner existiert bereits.' }
-if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne '9d3e515c742b5ba0172fa1a2ca81cd2a34ae6e93e2842f1da9a81054f2c202d1') { throw 'Prüfsumme stimmt nicht.' }
+$sums = (Invoke-RestMethod 'https://github.com/Kilowatt-W/openboard-api/releases/download/v0.3.0/SHA256SUMS')
+$expected = [regex]::Match([string]$sums, '(?m)^([a-f0-9]{64})  OpenBoard-Web\.zip\r?$').Groups[1].Value
+if (!$expected -or (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) { throw 'Prüfsumme stimmt nicht.' }
 Expand-Archive -LiteralPath $zip -DestinationPath $target
 Set-Location -LiteralPath $target
 .\Start-OpenBoard.ps1
@@ -186,6 +188,26 @@ Die Daten liegen unter `/data` im Container. Unter Windows ist dafür standardm�
 <a id="hilfe"></a>
 ## Fehler beheben
 
+### Passwortlänge und Update von Preview 1
+
+Ab Version 0.3.0 beträgt die Mindestlänge standardmäßig **10 Zeichen**. Mit einer Zeile in der Datei `.env` kannst du sie auf eine ganze Zahl zwischen 10 und 256 setzen, beispielsweise:
+
+```dotenv
+MIN_PASSWORD_LENGTH=10
+```
+
+Die Regel gilt für neue Passwörter, inklusive Erstanlage, Änderung und Zurücksetzen. Das Startskript erzeugt weiterhin ein langes zufälliges Passwort. Eine Änderung der Mindestlänge ändert keine gespeicherten Passwörter. Änderungen in `.env` ab Version 0.3.0 mit `docker compose up -d --wait` aktivieren. Wenn du das gespeicherte Passwort von admin bewusst durch den aktuellen Wert aus `.env` ersetzen möchtest, siehe [Passwort zurücksetzen](#das-passwort-aus-env-funktioniert-nicht).
+
+**Bestehende Linux-Installation von Preview 1:** Zuerst eine vollständige externe Sicherung von /data und .env anlegen. Im tatsächlichen Installationsverzeichnis den aktuellen Installer herunterladen und dort starten:
+
+```sh
+cd /opt/openboard-web
+curl -fsSL https://raw.githubusercontent.com/Kilowatt-W/openboard-api/main/install.sh -o install-openboard.sh &&
+bash install-openboard.sh --update
+```
+
+Der Updatebefehl prüft die zu ersetzenden Dateien und legt eine Kopie der bisherigen Programmdateien im Installationsordner an. Bei eigenen Anpassungen an diesen Dateien bricht er ab. Die lokale `.env`, der Projektname und `compose.override.yaml` bleiben erhalten. Bei zusätzlichen Compose-Dateien wie dem optionalen Git-Mount die bisherige Compose-Konfiguration manuell weiterverwenden. Der Anwendungscontainer wird neu erstellt, dadurch enden die aktuellen Anmeldungen.
+
 ### Das Passwort aus .env funktioniert nicht
 
 `ADMIN_PASSWORD` initialisiert **admin** nur beim allerersten Start mit leerer Kontendatenbank. Danach gilt der in der Datenbank gespeicherte Wert. Änderungen an `.env` und ein Neustart ändern kein bestehendes Konto. Wenn möglich mit dem bisherigen Passwort anmelden und das Passwort über die Benutzerverwaltung ändern. Bei zwölf Fehlversuchen eine Minute warten.
@@ -198,7 +220,7 @@ curl -fsSL https://raw.githubusercontent.com/Kilowatt-W/openboard-api/main/insta
 bash install-openboard.sh --check-admin
 ```
 
-Wenn die Prüfung einen Unterschied meldet und du den Wert aus `.env` übernehmen möchtest, sichere zuerst die Daten. Wähle ein neues zufälliges `ADMIN_PASSWORD` mit mindestens 16 Zeichen. Bei Sonderzeichen wie Dollarzeichen oder Raute in Compose einfache Anführungszeichen um den Wert verwenden. Alternativ ein langes zufälliges Hex-Passwort wählen. Dann im selben Verzeichnis ausführen:
+Wenn die Prüfung einen Unterschied meldet und du den Wert aus `.env` übernehmen möchtest, sichere zuerst die Daten. Wähle ein neues zufälliges `ADMIN_PASSWORD` mit mindestens 10 Zeichen bzw. der konfigurierten Mindestlänge. Bei Sonderzeichen wie Dollarzeichen oder Raute in Compose einfache Anführungszeichen um den Wert verwenden. Alternativ ein langes zufälliges Hex-Passwort wählen. Dann im selben Verzeichnis ausführen:
 
 ```sh
 bash install-openboard.sh --reset-admin

@@ -14,8 +14,10 @@ const hash=(pass,salt)=>scryptSync(pass,salt,64,{N:131072,r:8,p:1,maxmem:160*102
 function check(ok,status=400,message='Eingabe ungültig'){
  if(!ok)throw Object.assign(new Error(message),{status})
 }
-function validate(pass){
- check(typeof pass==='string'&&pass.trim().length>=16&&pass.length<=256,400,'Passwort muss 16 bis 256 Zeichen lang sein')
+function passwordMinimum(){
+ const value=process.env.MIN_PASSWORD_LENGTH||'10'
+ if(!/^\d+$/.test(value)||Number(value)<10||Number(value)>256)throw Error('MIN_PASSWORD_LENGTH muss eine ganze Zahl von 10 bis 256 sein')
+ return Number(value)
 }
 function normalize(name){
  check(typeof name==='string'&&/^[a-z0-9._-]{2,40}$/i.test(name),400,'Benutzername benötigt 2 bis 40 Zeichen (a-z, 0-9, Punkt, Bindestrich, Unterstrich)')
@@ -27,6 +29,10 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {monitor} from './upstream.mjs'
 export function gateway(file,initial,core,key,updates=monitor(process.env.OPENBOARD_REV,process.env.OPENBOARD_RELEASE),runner,attachmentRoot="/data/attachments"){
+ const minPasswordLength=passwordMinimum()
+ function validate(pass){
+  check(typeof pass==='string'&&Array.from(pass.trim()).length>=minPasswordLength&&pass.length<=256,400,'Passwort muss '+minPasswordLength+' bis 256 Zeichen lang sein')
+ }
  const db=new DatabaseSync(file)
  db.exec("CREATE TABLE IF NOT EXISTS accounts(name TEXT PRIMARY KEY, role TEXT NOT NULL, active INTEGER NOT NULL, salt TEXT NOT NULL, digest BLOB NOT NULL)")
  const personal=tokens(db), sync=syncService(runner,attachmentRoot)
@@ -82,7 +88,7 @@ export function gateway(file,initial,core,key,updates=monitor(process.env.OPENBO
    check(role==='admin',403)
    return updates(a.force===true)
   }
-  if(method==='me')return {name,role,version}
+  if(method==='me')return {name,role,version,minPasswordLength,webVersion:'0.3.0'}
   if(method==='logout')return sessions.delete(token)
   if(method==='password'){
    validate(a.password)

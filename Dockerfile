@@ -14,6 +14,7 @@ COPY main.rs .
 RUN cargo test --release --bin board && cargo build --release
 
 FROM node:24-bookworm-slim
+LABEL org.opencontainers.image.version="0.3.0" org.opencontainers.image.source="https://github.com/Kilowatt-W/openboard-api"
 RUN apt-get update && apt-get install -y --no-install-recommends curl git && rm -rf /var/lib/apt/lists/* && mkdir /data && chown 10001:10001 /data
 WORKDIR /app
 COPY --from=build /src/target/release/board /app/board

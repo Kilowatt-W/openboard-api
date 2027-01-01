@@ -95,7 +95,7 @@ function Accounts({me}){
   else form.elements.password.value=''
   info(name+' gespeichert')
  }
- const secret=(required=true)=><input type="password" autoComplete="new-password" placeholder={required?'Neues Passwort · min. 16 Zeichen':'Passwort unverändert'} name="password" minLength="16" maxLength="256" required={required}/>
+ const secret=(required=true)=><input type="password" autoComplete="new-password" placeholder={required?'Neues Passwort · min. '+me.minPasswordLength+' Zeichen':'Passwort unverändert'} name="password" minLength={me.minPasswordLength} maxLength="256" required={required}/>
  return <>
  <h2>{me.name} · {roles[me.role]}</h2>
  <Tokens me={me}/>
@@ -298,7 +298,11 @@ function App(){
  }}/></label>
  {projects.filter(x=>x.archived).map(x=><button key={x.id} onClick={()=>run('set_project_archived',{id:x.id,archived:false})}>↶ {x.name}</button>)}</details>}
  <button onClick={()=>{localStorage.dark=!dark;theme(!dark)}}>{dark?'☀ Hell':'☾ Dunkel'}</button>
- <button onClick={async()=>{await api('logout');endSession()}}>Abmelden</button></footer></aside>
+ <button onClick={async()=>{await api('logout');endSession()}}>Abmelden</button>
+ <div className="project-links"><small>OpenBoard Web · v{db.me.webVersion}</small>
+ <a href="https://github.com/Kilowatt-W/openboard-api" target="_blank" rel="noopener noreferrer">Webprojekt ↗</a>
+ <a href="https://github.com/igorsyrbu/openboard" target="_blank" rel="noopener noreferrer">Original ↗</a></div>
+ </footer></aside>
  <main>{admin&&<Upstream/>}{!p?(admin?addProject:<p>Es gibt noch kein aktives Projekt.</p>):<>
  <header><div><small>{p.key}　/　{views[view].slice(2)}</small><h1>{p.name}</h1></div>
  <button onClick={()=>load()} title="Aktualisieren">↻</button>

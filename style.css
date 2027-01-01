@@ -76,3 +76,8 @@ header{flex-wrap:wrap}
 .upstream.available{background:var(--side);border-color:var(--accent)}
 .upstream small{display:block}
 .upstream a{display:inline-block;margin:6px;color:var(--accent)}
+.project-links{display:flex;flex-wrap:wrap;gap:4px 12px;border-top:1px solid var(--line);margin-top:10px;padding:12px 8px 0}
+.project-links small{width:100%;font-weight:600}
+.project-links a{font-size:13px;color:var(--accent);text-decoration:none;padding:4px 0}
+.project-links a:hover,.project-links a:focus-visible{text-decoration:underline}
+@media(max-width:760px){footer{flex-wrap:wrap}.project-links{flex:1 0 100%;align-items:center;margin-top:3px;padding:6px 2px}.project-links small{width:auto;margin-right:auto}}

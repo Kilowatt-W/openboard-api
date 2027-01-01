@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# OpenBoard Web Preview 1 – Neuinstallation auf einem Linux-Docker-Host
+# OpenBoard Web 0.3.0 – Neuinstallation auf einem Linux-Docker-Host
 set -euo pipefail
 umask 077
 
@@ -319,7 +319,7 @@ installation_summary() {
   local url="http://$host:$port" repo=https://github.com/Kilowatt-W/openboard-api
   local address ssh_target ssh_port client_address client_port user
   printf '\n============================================================\n'
-  printf '  OpenBoard Web 0.1.0 Preview 1 · Installation erfolgreich\n'
+  printf '  OpenBoard Web 0.3.0 · Installation erfolgreich\n'
   printf '============================================================\n'
   printf '\nZUGRIFF\n'
   printf '  Weboberfläche    %s/\n' "$url"
@@ -378,7 +378,7 @@ installation_summary() {
   printf '\nLINKS UND DESKTOP-SYNC\n'
   printf '  Projekt          %s\n' "$repo"
   printf '  Installation     %s/blob/main/INSTALLATION.md\n' "$repo"
-  printf '  Downloads        %s/releases/tag/v0.1.0-preview.1\n' "$repo"
+  printf '  Downloads        %s/releases/tag/v0.3.0\n' "$repo"
   printf '  Connector        %s/tree/main/connector\n' "$repo"
   printf '  Fehler melden    %s/issues\n' "$repo"
   printf '  Persönliches Token unter Mein Konto bzw. Benutzerverwaltung erstellen.\n'
@@ -389,7 +389,7 @@ installation_summary() {
 admin_password() {
   local mode=$1 reply service
   [[ -f compose.yaml && -f .env ]] || fail 'Bitte zuerst in den installierten OpenBoard-Projektordner wechseln.'
-  unset ADMIN_PASSWORD COMPOSE_FILE COMPOSE_PROJECT_NAME
+  unset ADMIN_PASSWORD COMPOSE_FILE COMPOSE_PROJECT_NAME MIN_PASSWORD_LENGTH
   service=$(docker compose ps -q openboard)
   [[ -n "$service" && "$service" != *$'\n'* ]] || fail 'Genau ein laufender OpenBoard-Dienst wird benötigt.'
   printf 'Projektordner: %s\nContainer: %s\n' "$PWD" "$service"
@@ -407,9 +407,12 @@ const {DatabaseSync}=require('node:sqlite')
 const {scryptSync,randomBytes,timingSafeEqual}=require('node:crypto')
 const reset=process.argv[1]==='--reset-admin'
 try{
- const pass=JSON.parse(readFileSync(0,'utf8')).services.openboard.environment.ADMIN_PASSWORD
- if(typeof pass!=='string'||pass.trim().length<16||pass.length>256){
-  console.error('ADMIN_PASSWORD in .env muss 16 bis 256 Zeichen lang sein.')
+ const env=JSON.parse(readFileSync(0,'utf8')).services.openboard.environment
+ const pass=env.ADMIN_PASSWORD
+ const min=Number(env.MIN_PASSWORD_LENGTH||10)
+ if(!Number.isInteger(min)||min<10||min>256)throw Error()
+ if(typeof pass!=='string'||(reset&&Array.from(pass.trim()).length<min)||pass.length>256){
+  console.error('ADMIN_PASSWORD in .env muss '+min+' bis 256 Zeichen lang sein.')
   process.exit(1)
  }
  const file='/data/accounts.sqlite'
@@ -453,7 +456,81 @@ JS
   fi
 }
 
+fetch_release() {
+  archive=$(mktemp)
+  trap 'rm -f -- "$archive"' EXIT
+  curl -fsSL -o "$archive" https://github.com/Kilowatt-W/openboard-api/releases/download/v0.3.0/OpenBoard-Web.zip
+  expected=1ce6d2a77a7c4a4cb1cec4e7b2d94b9db36a414f7f76c97c076d666e8037fb47
+  actual=$(sha256sum < "$archive")
+  [[ "$actual" == "$expected  -" ]] || fail 'Prüfsumme der ZIP stimmt nicht.'
+}
+
+update_web() {
+  [[ -f .env && -f compose.yaml && -f gateway.mjs ]] || fail 'Im OpenBoard-Installationsordner starten.'
+  [[ -z "${COMPOSE_FILE:-}" ]] || fail 'Zusätzliche Compose-Dateien bitte manuell aktualisieren.'
+  unset COMPOSE_PROJECT_NAME ADMIN_PASSWORD PORT BIND_ADDRESS MIN_PASSWORD_LENGTH
+  local current mounts reply previous
+  current=$(docker compose ps -q openboard)
+  [[ -n "$current" && "$current" != *$'\n'* ]] || fail 'Genau eine laufende OpenBoard-Instanz erforderlich.'
+  mounts=$(docker inspect -f '{{range .Mounts}}{{println .Destination}}{{end}}' "$current")
+  [[ "$mounts" == /data ]] || fail 'Zusätzliche Einbindungen gefunden. Bitte manuell aktualisieren.'
+  printf 'OpenBoard Web 0.3.0 in %s einspielen und Container neu erstellen?\n' "$PWD"
+  printf 'Daten und .env bleiben bestehen. Externe Sicherung erstellt? [j/N] '
+  IFS= read -r reply || fail 'Keine Bestätigung erhalten.'
+  case "$reply" in j|J|ja|Ja|JA) ;; *) fail 'Keine Änderung.' ;; esac
+  fetch_release
+  previous=$(mktemp)
+  trap 'rm -f -- "$archive" "$previous"' EXIT
+  curl -fsSL -o "$previous" https://github.com/Kilowatt-W/openboard-api/releases/download/v0.1.0-preview.1/OpenBoard-Web.zip
+  [[ "$(sha256sum < "$previous")" == '9d3e515c742b5ba0172fa1a2ca81cd2a34ae6e93e2842f1da9a81054f2c202d1  -' ]] || fail 'Preview-Prüfsumme stimmt nicht.'
+  python3 - "$previous" "$archive" <<'PY'
+from pathlib import Path
+from zipfile import ZipFile
+from tempfile import mkdtemp
+import shutil,sys
+def norm(b):
+    return b.replace(b'\r\n',b'\n')
+files='gateway.mjs app.jsx style.css compose.yaml Dockerfile Cargo.toml auth.test.mjs ui.test.cjs'.split()
+with ZipFile(sys.argv[1]) as old, ZipFile(sys.argv[2]) as new:
+    changes={}
+    for name in files:
+        path=Path(name)
+        if path.is_symlink() or not path.is_file():
+            sys.exit('Fehlende Datei oder Link: '+name)
+        source=norm(path.read_bytes())
+        legacy=norm(old.read(name))
+        updated=norm(new.read(name))
+        if source==updated:
+            continue
+        if name=='compose.yaml':
+            source=source.replace(b'127.0.0.1:${PORT:-8090}',b'${BIND_ADDRESS:-127.0.0.1}:${PORT:-8090}')
+            legacy=legacy.replace(b'127.0.0.1:${PORT:-8090}',b'${BIND_ADDRESS:-127.0.0.1}:${PORT:-8090}')
+        if source!=legacy:
+            sys.exit('Lokale Änderung erkannt. Keine Datei überschrieben: '+name)
+        changes[path]=updated
+    if changes:
+        backup=Path(mkdtemp(prefix='.vor-0.3.0-',dir='.'))
+        print('Bisherige Programmdateien:',backup)
+        for path in changes:
+            shutil.copy2(path,backup/path.name)
+        for path,content in changes.items():
+            staged=backup/(path.name+'.new')
+            staged.write_bytes(content)
+            staged.chmod(0o644)
+            staged.replace(path)
+PY
+  docker compose config --quiet
+  docker compose build openboard
+  docker compose up -d --wait --no-build openboard
+  printf 'OpenBoard Web 0.3.0 gestartet. Bestehende Kontopasswörter bleiben gültig.\n'
+}
+
 main() {
+  if [[ "${1:-}" == --update ]]; then
+    (( $# == 1 )) || fail 'Keine zusätzlichen Argumente angeben.'
+    update_web
+    return
+  fi
   if [[ "${1:-}" == --check-admin || "${1:-}" == --reset-admin ]]; then
     (( $# == 1 )) || fail 'Kein Passwort als Argument übergeben.'
     admin_password "$1"
@@ -475,18 +552,13 @@ main() {
   done
   docker info >/dev/null || fail 'Docker ist nicht erreichbar.'
   docker compose version >/dev/null || fail 'Docker Compose fehlt.'
-  unset ADMIN_PASSWORD COMPOSE_FILE PORT BIND_ADDRESS
+  unset ADMIN_PASSWORD COMPOSE_FILE PORT BIND_ADDRESS MIN_PASSWORD_LENGTH
   endpoint=${DOCKER_HOST:-$(docker context inspect --format '{{.Endpoints.docker.Host}}')}
   [[ "$endpoint" == unix://* ]] || fail 'Für die lokale Portprüfung bitte direkt auf dem Docker-Host installieren.'
   choose_project
 
   choose_network
-  archive=$(mktemp)
-  trap 'rm -f -- "$archive"' EXIT
-  curl -fsSL -o "$archive" https://github.com/Kilowatt-W/openboard-api/releases/download/v0.1.0-preview.1/OpenBoard-Web.zip
-  expected=9d3e515c742b5ba0172fa1a2ca81cd2a34ae6e93e2842f1da9a81054f2c202d1
-  actual=$(sha256sum < "$archive")
-  [[ "$actual" == "$expected  -" ]] || fail 'Prüfsumme der ZIP stimmt nicht.'
+  fetch_release
 
   if [[ "$target" == /opt/openboard-web && ! -w /opt ]]; then
     command -v sudo >/dev/null || fail 'Für /opt wird sudo benötigt.'
@@ -505,7 +577,7 @@ main() {
   grep -Fq '${BIND_ADDRESS:-127.0.0.1}:${PORT:-8090}:8080' compose.yaml || fail 'Portzuordnung nicht erkannt.'
   secret=$(openssl rand -hex 24)
   printf 'COMPOSE_PROJECT_NAME=%s\n' "$COMPOSE_PROJECT_NAME" > .env
-  printf 'ADMIN_PASSWORD=%s\n' "$secret" >> .env
+  printf 'ADMIN_PASSWORD=%s\nMIN_PASSWORD_LENGTH=10\n' "$secret" >> .env
   printf 'BIND_ADDRESS=%s\nPORT=%s\n' "$bind" "$port" >> .env
   chmod 600 .env
   unset secret
