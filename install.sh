@@ -469,7 +469,7 @@ update_web() {
   [[ -f .env && -f compose.yaml && -f gateway.mjs ]] || fail 'Im OpenBoard-Installationsordner starten.'
   [[ -z "${COMPOSE_FILE:-}" ]] || fail 'Zusätzliche Compose-Dateien bitte manuell aktualisieren.'
   unset COMPOSE_PROJECT_NAME ADMIN_PASSWORD PORT BIND_ADDRESS MIN_PASSWORD_LENGTH
-  local current mounts reply previous
+  local current mounts reply
   current=$(docker compose ps -q openboard)
   [[ -n "$current" && "$current" != *$'\n'* ]] || fail 'Genau eine laufende OpenBoard-Instanz erforderlich.'
   mounts=$(docker inspect -f '{{range .Mounts}}{{println .Destination}}{{end}}' "$current")
