@@ -442,7 +442,7 @@ try{
  process.exit(1)
 }
 JS
-)" "$mode" || {
+)" -- "$mode" || {
     local rc=$?
     if [[ "$rc" == 2 ]]; then return 0; fi
     fail 'Kontoprüfung nicht abgeschlossen.'
