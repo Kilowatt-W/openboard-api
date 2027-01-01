@@ -8,6 +8,8 @@ Deutsche Weboberfläche mit React, Node.js 24 für Konten und Zugriffsrechte sow
 
 ## Desktop-Clients synchronisieren
 
+**[Windows, macOS oder Linux Schritt für Schritt koppeln](CLIENTS.md)** · [Update mit automatischer Sicherung](INSTALLATION.md#updates-mit-updatesh)
+
 Der optionale OpenBoard Web Sync Connector für Windows, macOS und Linux synchronisiert den **gesamten Arbeitsbereich**. Er verbindet die lokalen Datenbanken der Original-Clients mit diesem Server. Die Clients behalten lokale Kopien, auch bei späterer Sperrung. Nicht für voneinander getrennte Mandanten einsetzen.
 
 1. Vollständige Sicherungen beider Seiten erstellen und zuerst mit Testdaten arbeiten. Leere, unabhängig erstellte Client-Datenbanken verwenden. Keine Kopien derselben SQLite-Datei verbinden.

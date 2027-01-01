@@ -190,7 +190,17 @@ Die Daten liegen unter `/data` im Container. Unter Windows ist dafür standardm�
 
 ### Updates mit update.sh
 
-Der Linux-Installer legt `update.sh` neben `compose.yaml` an. Vor jedem Update die Daten und `.env` extern sichern. Im laufenden Stack genügt dann `bash update.sh`. Das Skript lädt den aktuellen Installer von GitHub und startet ihn ausschließlich mit `--update`. Beim Neustart enden bestehende Sitzungen.
+[Desktop-App mit der Web-App koppeln](CLIENTS.md)
+
+Nach der Bestätigung sichert der Installer vor dem Ersetzen von Programmdateien automatisch den kompletten Inhalt von `/data` aus dem laufenden Stack. Das funktioniert für Docker-Volumes und lokale Datenordner. Der Container wird für die Kopie gestoppt und anschließend wieder gestartet. Plane eine kurze Unterbrechung und genügend freien Speicher ein.
+
+Jeder Lauf erzeugt ein eigenes privates Verzeichnis unter `backups/<UTC-Zeit>-<Zufall>/` neben `compose.yaml`. Es enthält `data.tar.gz` mit beiden Datenbanken, Anhängen und bisherigen Exporten, die versteckte Datei `.env`, die Compose-Datei samt vorhandener Override-Datei und `SHA256SUMS`. Bei einem Sicherungsfehler bricht das Update ab. Eine Datei mit Endung `.part` ist keine fertige Sicherung.
+
+Im ausgegebenen Sicherungsverzeichnis kannst du mit `sha256sum -c SHA256SUMS` die Dateien prüfen und mit `tar -tzf data.tar.gz` den Inhalt anzeigen. Zur Wiederherstellung das Archiv in einen leeren Ordner entpacken. Es enthält den Unterordner `data/`. Bei gestopptem Stack dessen Inhalt mit passenden Dateirechten in die leere Datenablage zurückspielen und die zugehörige `.env` und Compose-Konfiguration im Installationsordner verwenden.
+
+Die Sicherungen enthalten Zugangsdaten im Klartext und werden nicht automatisch gelöscht. Sichere sie zusätzlich geschützt auf einem anderen Datenträger. Ein lokales Backup schützt nicht vor Ausfall des Hosts.
+
+Der Linux-Installer legt `update.sh` neben `compose.yaml` an. Im laufenden Stack genügt `bash update.sh`. Das Skript lädt den aktuellen Installer von GitHub und startet ihn ausschließlich mit `--update`. Beim Neustart enden bestehende Sitzungen.
 
 Für ältere Installationen und manuell entpackte ZIPs einmalig im tatsächlichen Installationsverzeichnis nachrüsten:
 
