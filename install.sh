@@ -24,6 +24,14 @@ choose_root() {
   esac
   [[ "$base" == /* && -d "$base" ]] || fail 'Das Basisverzeichnis fehlt.'
   target="$(cd -- "$base" && pwd -P)/openboard-web"
+  if [[ ! -L "$target" && -f "$target/.env" && -f "$target/compose.yaml" && -f "$target/gateway.mjs" ]]; then
+    printf 'OpenBoard in %s gefunden. Zum Update wechseln? [j/N] ' "$target"
+    IFS= read -r choice || exit 1
+    case "$choice" in
+      j|J|ja|Ja|JA) cd -- "$target"; update_web; exit 0 ;;
+      *) printf 'Keine Änderung.\n'; exit 0 ;;
+    esac
+  fi
   [[ ! -e "$target" && ! -L "$target" ]] || fail "$target existiert bereits. Es wird nichts überschrieben."
   printf 'Installationsordner: %s\n' "$target"
 }
@@ -465,6 +473,27 @@ fetch_release() {
   [[ "$actual" == "$expected  -" ]] || fail 'Prüfsumme der ZIP stimmt nicht.'
 }
 
+install_updater() {
+  if [[ -e update.sh || -L update.sh ]]; then return 0; fi
+  (set -C; cat > update.sh <<'UPDATER'
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+[[ $# == 0 && -f compose.yaml && -f gateway.mjs && -f .env ]] || {
+  echo 'Bitte bash update.sh im OpenBoard-Installationsordner verwenden.' >&2
+  exit 1
+}
+installer=$(mktemp)
+trap 'rm -f -- "$installer"' EXIT
+curl -fsSL https://raw.githubusercontent.com/Kilowatt-W/openboard-api/main/install.sh -o "$installer"
+grep -q '^update_web()' "$installer" || { echo 'Update-Installer nicht verfügbar.' >&2; exit 1; }
+bash "$installer" --update
+UPDATER
+  )
+  chmod 700 update.sh
+}
+
 update_web() {
   [[ -f .env && -f compose.yaml && -f gateway.mjs ]] || fail 'Im OpenBoard-Installationsordner starten.'
   [[ -z "${COMPOSE_FILE:-}" ]] || fail 'Zusätzliche Compose-Dateien bitte manuell aktualisieren.'
@@ -522,6 +551,7 @@ PY
   docker compose config --quiet
   docker compose build openboard
   docker compose up -d --wait --no-build openboard
+  install_updater
   printf 'OpenBoard Web 0.3.0 gestartet. Bestehende Kontopasswörter bleiben gültig.\n'
 }
 
@@ -600,7 +630,9 @@ main() {
   if [[ "$host" == 0.0.0.0 ]]; then host=127.0.0.1; fi
   [[ "$(curl --noproxy '*' -fsS "http://$host:$port/health")" == ok ]] ||
     fail 'Gesundheitsprüfung fehlgeschlagen. Bitte docker compose logs openboard prüfen.'
+  install_updater
   installation_summary
+  printf 'Update im Installationsordner: bash update.sh\n'
 }
 
 if [[ "$0" == "$BASH_SOURCE" ]]; then

@@ -188,6 +188,20 @@ Die Daten liegen unter `/data` im Container. Unter Windows ist dafür standardm�
 <a id="hilfe"></a>
 ## Fehler beheben
 
+### Updates mit update.sh
+
+Der Linux-Installer legt `update.sh` neben `compose.yaml` an. Vor jedem Update die Daten und `.env` extern sichern. Im laufenden Stack genügt dann `bash update.sh`. Das Skript lädt den aktuellen Installer von GitHub und startet ihn ausschließlich mit `--update`. Beim Neustart enden bestehende Sitzungen.
+
+Für ältere Installationen und manuell entpackte ZIPs einmalig im tatsächlichen Installationsverzeichnis nachrüsten:
+
+```bash
+cd /opt/openboard-web &&
+curl -fsSL https://raw.githubusercontent.com/Kilowatt-W/openboard-api/main/update.sh -o update.sh &&
+bash update.sh
+```
+
+Alternativ im neuen Installer den bereits vorhandenen Installationsordner wählen und den Wechsel zum Update bestätigen.
+
 ### Passwortlänge und Update von Preview 1
 
 Ab Version 0.3.0 beträgt die Mindestlänge standardmäßig **10 Zeichen**. Mit einer Zeile in der Datei `.env` kannst du sie auf eine ganze Zahl zwischen 10 und 256 setzen, beispielsweise:
