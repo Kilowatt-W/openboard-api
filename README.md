@@ -45,6 +45,8 @@ Das Skript erzeugt .env nur, wenn die Datei fehlt. [OpenBoard öffnen](http://lo
 
 Für Zugriff von außen einen SSH-Tunnel wie `ssh -L 8090:127.0.0.1:8090 benutzer@server` oder einen HTTPS-Reverse-Proxy auf dem Host mit Weiterleitung des Authorization-Headers einsetzen. Port 8081 ist nur innerhalb des Containers für den Rust-Dienst bestimmt. Niemals separat freigeben. Eine Instanz pro Volume verwenden.
 
+Alte Docker-Ressourcen lassen sich mit `bash install-openboard.sh --cleanup` prüfen. Gestoppte Container und das Datenvolume werden separat bestätigt. Enter behält das Volume. [Anleitung zur Bereinigung und Datensicherung](https://github.com/Kilowatt-W/openboard-api/blob/main/INSTALLATION.md#optionale-bereinigung-alter-docker-ressourcen)
+
 ## Konten und Rollen
 
 Alle Konten sehen alle Projekte einschließlich Archiv und Anhängen. Es gibt keine projektspezifische Isolation. Keine öffentliche Registrierung.

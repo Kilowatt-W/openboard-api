@@ -78,6 +78,23 @@ Der Installer zeigt vorhandene Volumes, Container (auch gestoppte) und Netzwerke
 - **Du möchtest die bestehenden Daten weiterverwenden?** Enter drücken und die bisherige Installation prüfen. Mit `docker compose ls -a` findest du vorhandene Compose-Projekte. Ein altes Volume kann auch ohne Container Daten enthalten.
 - **Du willst eine leere, getrennte Installation?** Mit `j` den vorgeschlagenen freien Namen bestätigen, beispielsweise `openboard-web-2`. Der Name wird in `.env` gespeichert. Die neue Instanz verwendet den gewählten lokalen Ordner oder ein eigenes Volume wie `openboard-web-2_board`. Vorhandene Daten werden weder gelöscht noch übernommen.
 
+### Optionale Bereinigung alter Docker-Ressourcen
+
+Wenn der Installer einen belegten Namen meldet, wähle **b** für die Bereinigung oder **j** für eine getrennte, leere Installation. Enter bricht die Neuinstallation ab. Ohne Installation kannst du den aktuellen Installer auch direkt im Bereinigungsmodus starten. Das funktioniert auch bei noch vorhandenem Installationsordner.
+
+```sh
+bash install-openboard.sh --cleanup
+```
+
+Standardprojekt ist `openboard-web`. Eine getrennte Instanz gezielt mit ihrem Namen aus der jeweiligen `.env` auswählen, zum Beispiel `bash install-openboard.sh --cleanup openboard-web-2`.
+
+1. Prüfe den angezeigten Projektnamen und die Liste der Ressourcen. Der Installer stoppt keine Dienste selbst. Laufende Instanzen müssen zunächst im richtigen Projektordner mit `docker compose stop` gestoppt werden. Vor dem Löschen das gesamte Verzeichnis `/data` bei gestopptem Container extern sichern und die Sicherung prüfen.
+2. Falls gestoppte OpenBoard-Container oder das zugehörige Standardnetzwerk existieren, ist dafür eine genaue Textbestätigung nötig. Für das Standardprojekt lautet sie `BEREINIGEN openboard-web`. Damit entfällt auch die beschreibbare Containerschicht.
+3. Das benannte Datenvolume braucht eine **eigene** Bestätigung. Enter erhält es. Nur wenn du alle Daten darin dauerhaft verwerfen willst, gib den angezeigten Text ein, beim Standardprojekt `LOESCHEN openboard-web_board`. Damit gehen auch Konten, Anhänge und Sicherungen auf dem Volume verloren.
+4. Eine eigenständige Bereinigung endet danach. Bei der Auswahl **b** im Installer wird der Projektname erneut geprüft. Bei erhaltenem Volume kannst du die getrennte Installation wählen.
+
+Der Installer entfernt keine lokalen Datenordner, Installationsordner, Images oder fremden Stacks und verwendet kein globales Docker-Pruning. Ein vorhandener Installationsordner bleibt für eine Neuinstallation gesperrt. Externe Volumes, fremde Compose-Zuordnungen und aktive Ressourcen werden abgewiesen. Bei Volumes ohne Projektlabel die Herkunft besonders sorgfältig prüfen.
+
 ### Bind-Adresse und Port festlegen
 
 Der Installer fragt, ob OpenBoard wirklich nur lokal auf `127.0.0.1` erreichbar sein soll.
@@ -168,6 +185,26 @@ Die Daten liegen unter `/data` im Container. Unter Windows ist dafür standardm�
 
 <a id="hilfe"></a>
 ## Fehler beheben
+
+### Das Passwort aus .env funktioniert nicht
+
+`ADMIN_PASSWORD` initialisiert **admin** nur beim allerersten Start mit leerer Kontendatenbank. Danach gilt der in der Datenbank gespeicherte Wert. Änderungen an `.env` und ein Neustart ändern kein bestehendes Konto. Wenn möglich mit dem bisherigen Passwort anmelden und das Passwort über die Benutzerverwaltung ändern. Bei zwölf Fehlversuchen eine Minute warten.
+
+Wenn du als Serveradministrator keinen Zugang mehr hast, öffne auf dem Docker-Host den tatsächlichen Installationsordner. Die folgenden Befehle prüfen das aktive Konto ohne Änderung oder Ausgabe des Passworts.
+
+```sh
+cd /opt/openboard-web
+curl -fsSL https://raw.githubusercontent.com/Kilowatt-W/openboard-api/main/install.sh -o install-openboard.sh &&
+bash install-openboard.sh --check-admin
+```
+
+Wenn die Prüfung einen Unterschied meldet und du den Wert aus `.env` übernehmen möchtest, sichere zuerst die Daten. Wähle ein neues zufälliges `ADMIN_PASSWORD` mit mindestens 16 Zeichen. Bei Sonderzeichen wie Dollarzeichen oder Raute in Compose einfache Anführungszeichen um den Wert verwenden. Alternativ ein langes zufälliges Hex-Passwort wählen. Dann im selben Verzeichnis ausführen:
+
+```sh
+bash install-openboard.sh --reset-admin
+```
+
+Prüfe die angezeigte Instanz. Nur nach Eingabe von `RESET admin` ändert das Werkzeug das Passwort des aktiven Administratorkontos namens admin. Es widerruft dessen persönliche Tokens und startet den Container neu, wodurch alle Sitzungen enden. Bei identischem Passwort bleibt alles unverändert. Projekte, Anhänge und andere Konten bleiben erhalten. Für eine Passwortänderung niemals das Volume löschen.
 
 | Beobachtung | Nächster Schritt |
 |---|---|

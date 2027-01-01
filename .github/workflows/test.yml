@@ -57,12 +57,36 @@ jobs:
             docker volume inspect openboard-web_board >/dev/null
             test -z "$(docker ps -aq --filter volume=openboard-web_board)"
           fi
+          bash "$GITHUB_WORKSPACE/install.sh" --check-admin | grep 'stimmt mit'
+          set +x
+          sed -i "s/^ADMIN_PASSWORD=.*/ADMIN_PASSWORD=$(openssl rand -hex 24)/" .env
+          set -x
+          bash "$GITHUB_WORKSPACE/install.sh" --check-admin | grep 'stimmt NICHT'
+          if bash "$GITHUB_WORKSPACE/install.sh" --reset-admin <<< nein; then exit 1; fi
+          bash "$GITHUB_WORKSPACE/install.sh" --reset-admin <<< 'RESET admin'
+          bash "$GITHUB_WORKSPACE/install.sh" --check-admin | grep 'stimmt mit'
           docker compose exec -T openboard touch /data/test-marker
           docker compose up -d --force-recreate --wait
           docker compose exec -T openboard test -e /data/test-marker
           cd "$GITHUB_WORKSPACE"
           if printf '1\n1\n' | bash install.sh; then exit 1; fi
           test ! -e "$HOME/openboard-web"
+          # Isolated runner only. Verify refusal while live and two independent confirmations.
+          project=$(sed -n 's/^COMPOSE_PROJECT_NAME=//p' /opt/openboard-web/.env)
+          if bash install.sh --cleanup "$project" </dev/null; then exit 1; fi
+          docker compose --project-directory /opt/openboard-web stop
+          printf 'nein\n' | bash install.sh --cleanup "$project"
+          docker inspect "$container" >/dev/null
+          printf 'BEREINIGEN %s\n\n' "$project" | bash install.sh --cleanup "$project"
+          test -z "$(docker ps -aq --filter "label=com.docker.compose.project=$project")"
+          if [[ "$STORAGE" == volume ]]; then
+            docker volume inspect openboard-web_board >/dev/null
+            printf 'LOESCHEN openboard-web_board\n' | bash install.sh --cleanup
+            if docker volume inspect openboard-web_board >/dev/null 2>&1; then exit 1; fi
+          else
+            test -s /opt/openboard-web/data/OpenBoard.sqlite
+            docker volume inspect openboard-web_board >/dev/null
+          fi
   desktop:
     strategy:
       fail-fast: false

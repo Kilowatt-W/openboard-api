@@ -28,8 +28,111 @@ choose_root() {
   printf 'Installationsordner: %s\n' "$target"
 }
 
+cleanup_project() {
+  local name=$1
+  [[ "$name" =~ ^openboard-web(-[1-9][0-9]*)?$ ]] || fail 'Nur openboard-web oder openboard-web-N erlaubt.'
+  # Keep stdin available for confirmations. All Docker invocations use argument lists.
+  python3 -c "$(cat <<'PY'
+import json, subprocess, sys
+project=sys.argv[1]
+volume=project+'_board'
+network=project+'_default'
+prefix='com.docker.compose.'
+
+def docker(*args):
+    p=subprocess.run(['docker',*args],capture_output=True,text=True)
+    if p.returncode:
+        sys.exit('Docker-Vorgang fehlgeschlagen: '+p.stderr.strip())
+    return p.stdout.strip()
+
+def inspect(kind,ident):
+    return json.loads(docker(kind,'inspect',ident))[0]
+
+def confirmed(phrase):
+    try:
+        return input('Zur Bestätigung exakt '+phrase+' eingeben, sonst Enter: ')==phrase
+    except EOFError:
+        return False
+
+def snapshot():
+    ids=sorted(docker('ps','-aq','--no-trunc','--filter','label='+prefix+'project='+project).splitlines())
+    stopped=[]
+    for ident in ids:
+        c=inspect('container',ident)
+        labels=c['Config'].get('Labels') or {}
+        state=c['State']['Status']
+        print('Container:',c['Name'],state)
+        if labels.get(prefix+'project')!=project or labels.get(prefix+'service')!='openboard':
+            sys.exit('Abbruch: Fremder Dienst im Projekt.')
+        if state not in ('created','exited') or c['State']['Running']:
+            sys.exit('Abbruch: Aktiver Container. Erst im richtigen Projektordner docker compose stop ausführen.')
+        stopped.append(ident)
+    net=None
+    if network in docker('network','ls','--format','{{.Name}}').splitlines():
+        obj=inspect('network',network)
+        labels=obj.get('Labels') or {}
+        if labels.get(prefix+'project')!=project or labels.get(prefix+'network')!='default' or obj.get('Containers'):
+            sys.exit('Abbruch: Netzwerk fremd oder in Benutzung.')
+        net=obj['Id']
+        print('Netzwerk:',network)
+    vol=None
+    if volume in docker('volume','ls','-q').splitlines():
+        obj=inspect('volume',volume)
+        labels=obj.get('Labels') or {}
+        if obj['Name']!=volume or obj['Driver']!='local' or obj.get('Options') or labels.get(prefix+'project',project)!=project or labels.get(prefix+'volume','board')!='board':
+            sys.exit('Abbruch: Fremdes oder externes Volume.')
+        users=set(docker('ps','-aq','--no-trunc','--filter','volume='+volume).splitlines())
+        if users.difference(ids):
+            sys.exit('Abbruch: Das Volume wird von einem anderen Container verwendet.')
+        vol=(obj.get('CreatedAt'),obj.get('Mountpoint'),labels)
+        print('Volume:',volume,'· erstellt',vol[0])
+        if prefix+'project' not in labels:
+            print('Hinweis: Kein Compose-Projektlabel vorhanden. Herkunft vor dem Löschen prüfen.')
+    return stopped,net,vol
+
+print('Bereinigung für',project,'· lokale Ordner, Images und andere Projekte bleiben erhalten.')
+before=snapshot()
+ids,net,vol=before
+if not any(before):
+    print('Keine passenden Ressourcen gefunden.')
+    sys.exit(0)
+if ids or net:
+    print('Gestoppte Container samt beschreibbarer Schicht und das Projektnetzwerk entfernen?')
+    if not confirmed('BEREINIGEN '+project):
+        print('Abgebrochen. Keine Änderung.')
+        sys.exit(0)
+remove=False
+if vol:
+    print('ACHTUNG: Löschen des Volumes vernichtet Datenbank, Konten, Anhänge und interne Backups unwiderruflich.')
+    print('Nur nach externer Sicherung bestätigen. Enter behält das Volume.')
+    remove=confirmed('LOESCHEN '+volume)
+if not (ids or net or remove):
+    print('Volume bleibt erhalten.')
+    sys.exit(0)
+print('Erneute Prüfung vor der Bereinigung …')
+if before!=snapshot():
+    sys.exit('Abbruch: Zustand hat sich geändert.')
+for ident in ids:
+    docker('container','rm',ident)
+if net:
+    docker('network','rm',net)
+if remove:
+    if snapshot()!=([],None,vol):
+        sys.exit('Abbruch: Volume oder Zuordnung hat sich geändert.')
+    docker('volume','rm',volume)
+    print('Volume entfernt:',volume)
+elif vol:
+    print('Volume bleibt erhalten.')
+print('Bereinigung abgeschlossen.')
+PY
+)" "$name"
+}
+
 choose_project() {
-  local project=openboard-web suffix=1 existing containers networks reply
+  local project suffix existing containers networks reply old
+  while true; do
+  project=openboard-web
+  suffix=1
   while true; do
     existing=$(docker volume ls -q --filter "name=^${project}_board$") || fail 'Volume-Prüfung fehlgeschlagen.'
     containers=$(docker ps -a --filter "label=com.docker.compose.project=$project" --format '{{.Names}} ({{.Status}}) {{.Ports}}') || fail 'Container-Prüfung fehlgeschlagen.'
@@ -49,14 +152,22 @@ choose_project() {
     project="openboard-web-$suffix"
   done
   if (( suffix > 1 )); then
-    printf 'Alle bisherigen Ressourcen bleiben unverändert. Es werden keine Daten übernommen.\n'
-    printf 'Neue, getrennte Installation als %s einrichten? [j/N] ' "$project"
+    printf 'j = getrennte Neuinstallation als %s (leer, bisherige Daten bleiben erhalten)\n' "$project"
+    printf 'b = alte Docker-Ressourcen prüfen und optional bereinigen\n'
+    printf 'Auswahl [j/b/N]: '
     IFS= read -r reply || fail 'Keine Bestätigung erhalten.'
     case "$reply" in
       j|J|ja|Ja|JA) ;;
+      b|B)
+        printf 'Welches Projekt prüfen? [openboard-web]: '
+        IFS= read -r old || fail 'Keine Eingabe erhalten.'
+        cleanup_project "${old:-openboard-web}"
+        continue ;;
       *) fail 'Keine Neuinstallation. Vorhandene Installation und Sicherungen prüfen.' ;;
     esac
   fi
+  break
+  done
   export COMPOSE_PROJECT_NAME="$project"
   printf 'Compose-Projekt: %s\n' "$project"
   if [[ -z "$data_dir" ]]; then printf 'Neues Datenvolume: %s_board\n' "$project"; fi
@@ -275,7 +386,88 @@ installation_summary() {
   printf '============================================================\n'
 }
 
+admin_password() {
+  local mode=$1 reply service
+  [[ -f compose.yaml && -f .env ]] || fail 'Bitte zuerst in den installierten OpenBoard-Projektordner wechseln.'
+  unset ADMIN_PASSWORD COMPOSE_FILE COMPOSE_PROJECT_NAME
+  service=$(docker compose ps -q openboard)
+  [[ -n "$service" && "$service" != *$'\n'* ]] || fail 'Genau ein laufender OpenBoard-Dienst wird benötigt.'
+  printf 'Projektordner: %s\nContainer: %s\n' "$PWD" "$service"
+  if [[ "$mode" == --reset-admin ]]; then
+    printf 'ADMIN_PASSWORD aus .env für das aktive Konto admin übernehmen?\n'
+    printf 'Dies widerruft persönliche Tokens von admin und meldet durch Neustart alle Benutzer ab.\n'
+    printf 'Zur Bestätigung exakt RESET admin eingeben: '
+    IFS= read -r reply || fail 'Keine Bestätigung erhalten.'
+    [[ "$reply" == 'RESET admin' ]] || fail 'Keine Änderung.'
+  fi
+  # Read the current Compose configuration via stdin. Never put passwords in arguments or logs.
+  docker compose config --format json | docker exec -i "$service" node -e "$(cat <<'JS'
+const {readFileSync,statSync}=require('node:fs')
+const {DatabaseSync}=require('node:sqlite')
+const {scryptSync,randomBytes,timingSafeEqual}=require('node:crypto')
+const reset=process.argv[1]==='--reset-admin'
+try{
+ const pass=JSON.parse(readFileSync(0,'utf8')).services.openboard.environment.ADMIN_PASSWORD
+ if(typeof pass!=='string'||pass.trim().length<16||pass.length>256){
+  console.error('ADMIN_PASSWORD in .env muss 16 bis 256 Zeichen lang sein.')
+  process.exit(1)
+ }
+ const file='/data/accounts.sqlite'
+ if(!statSync(file).isFile())throw Error()
+ const db=new DatabaseSync(file,{readOnly:!reset})
+ if(reset)db.exec('BEGIN IMMEDIATE')
+ const user=db.prepare("SELECT active,role,salt,digest FROM accounts WHERE name='admin'").get()
+ if(!user?.active||user.role!=='admin'){
+  console.error('Kein aktives Administratorkonto mit dem Namen admin. Keine Änderung.')
+  process.exit(1)
+ }
+ const hash=salt=>scryptSync(pass,salt,64,{N:131072,r:8,p:1,maxmem:160*1024*1024})
+ const same=timingSafeEqual(hash(user.salt),user.digest)
+ if(!reset){
+  console.log(same?'ADMIN_PASSWORD stimmt mit dem Konto admin überein.':'ADMIN_PASSWORD stimmt NICHT mit dem Konto admin überein.')
+ }else if(same){
+  db.exec('ROLLBACK')
+  console.log('Passwort stimmt bereits überein. Keine Änderung.')
+  process.exit(2)
+ }else{
+  const salt=randomBytes(32).toString('hex')
+  db.prepare("UPDATE accounts SET salt=?,digest=? WHERE name='admin'").run(salt,hash(salt))
+  db.prepare("DELETE FROM personal_tokens WHERE owner='admin'").run()
+  db.exec('COMMIT')
+  console.log('Passwort von admin übernommen. Persönliche Tokens von admin widerrufen.')
+ }
+ db.close()
+}catch{
+ console.error('Kontendatenbank oder Compose-Konfiguration konnte nicht verarbeitet werden.')
+ process.exit(1)
+}
+JS
+)" "$mode" || {
+    local rc=$?
+    if [[ "$rc" == 2 ]]; then return 0; fi
+    fail 'Kontoprüfung nicht abgeschlossen.'
+  }
+  if [[ "$mode" == --reset-admin ]]; then
+    docker restart "$service" >/dev/null || fail 'Passwort geändert. Bitte den Container manuell neu starten.'
+    printf 'OpenBoard neu gestartet. Bitte mit admin und dem Passwort aus .env anmelden.\n'
+  fi
+}
+
 main() {
+  if [[ "${1:-}" == --check-admin || "${1:-}" == --reset-admin ]]; then
+    (( $# == 1 )) || fail 'Kein Passwort als Argument übergeben.'
+    admin_password "$1"
+    return
+  fi
+  if [[ "${1:-}" == --cleanup ]]; then
+    (( $# <= 2 )) || fail 'Aufruf: bash install-openboard.sh --cleanup [Projektname]'
+    docker info >/dev/null || fail 'Docker ist nicht erreichbar.'
+    endpoint=${DOCKER_HOST:-$(docker context inspect --format '{{.Endpoints.docker.Host}}')}
+    [[ "$endpoint" == unix://* ]] || fail 'Bitte direkt auf dem Docker-Host bereinigen.'
+    cleanup_project "${2:-openboard-web}"
+    return
+  fi
+  (( $# == 0 )) || fail 'Unbekannte Option.'
   choose_root
   choose_storage
   for cmd in docker curl unzip openssl sha256sum mktemp sed python3; do
@@ -340,5 +532,5 @@ main() {
 }
 
 if [[ "$0" == "$BASH_SOURCE" ]]; then
-  main
+  main "$@"
 fi
