@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# OpenBoard Web 0.3.1 – Neuinstallation auf einem Linux-Docker-Host
+# OpenBoard Web 0.3.2 – Neuinstallation auf einem Linux-Docker-Host
 set -euo pipefail
 umask 077
 
@@ -327,7 +327,7 @@ installation_summary() {
   local url="http://$host:$port" repo=https://github.com/Kilowatt-W/openboard-api
   local address ssh_target ssh_port client_address client_port user
   printf '\n============================================================\n'
-  printf '  OpenBoard Web 0.3.1 · Installation erfolgreich\n'
+  printf '  OpenBoard Web 0.3.2 · Installation erfolgreich\n'
   printf '============================================================\n'
   printf '\nZUGRIFF\n'
   printf '  Weboberfläche    %s/\n' "$url"
@@ -386,7 +386,7 @@ installation_summary() {
   printf '\nLINKS UND DESKTOP-SYNC\n'
   printf '  Projekt          %s\n' "$repo"
   printf '  Installation     %s/blob/main/INSTALLATION.md\n' "$repo"
-  printf '  Downloads        %s/releases/tag/v0.3.1\n' "$repo"
+  printf '  Downloads        %s/releases/tag/v0.3.2\n' "$repo"
   printf '  Connector        %s/tree/main/connector\n' "$repo"
   printf '  Fehler melden    %s/issues\n' "$repo"
   printf '  Persönliches Token unter Mein Konto bzw. Benutzerverwaltung erstellen.\n'
@@ -467,8 +467,8 @@ JS
 fetch_release() {
   archive=$(mktemp)
   trap 'rm -f -- "$archive"' EXIT
-  curl -fsSL -o "$archive" https://github.com/Kilowatt-W/openboard-api/releases/download/v0.3.1/OpenBoard-Web.zip
-  expected=80889cb171463bf5c7bf6389713398b9c8f0d257fa2a00369beed30f8204f729
+  curl -fsSL -o "$archive" https://github.com/Kilowatt-W/openboard-api/releases/download/v0.3.2/OpenBoard-Web.zip
+  expected=b6ce79f4e3070149f90972cf279a7755bb62ce8774fa0aaaad41fdd584d86659
   actual=$(sha256sum < "$archive")
   [[ "$actual" == "$expected  -" ]] || fail 'Prüfsumme der ZIP stimmt nicht.'
 }
@@ -541,31 +541,34 @@ update_web() {
   [[ -n "$current" && "$current" != *$'\n'* ]] || fail 'Genau eine laufende OpenBoard-Instanz erforderlich.'
   mounts=$(docker inspect -f '{{range .Mounts}}{{println .Destination}}{{end}}' "$current")
   [[ "$mounts" == /data ]] || fail 'Zusätzliche Einbindungen gefunden. Bitte manuell aktualisieren.'
-  printf 'OpenBoard Web 0.3.1 in %s einspielen und Container neu erstellen?\n' "$PWD"
+  printf 'OpenBoard Web 0.3.2 in %s einspielen und Container neu erstellen?\n' "$PWD"
   printf 'Für das automatische Backup von /data und .env wird der Container kurz gestoppt. Fortfahren? [j/N] '
   IFS= read -r reply || fail 'Keine Bestätigung erhalten.'
   case "$reply" in j|J|ja|Ja|JA) ;; *) fail 'Keine Änderung.' ;; esac
   fetch_release
   previous=$(mktemp)
   web030=$(mktemp)
-  trap 'rm -f -- "$archive" "$previous" "$web030"' EXIT
+  web031=$(mktemp)
+  trap 'rm -f -- "$archive" "$previous" "$web030" "$web031"' EXIT
+  curl -fsSL -o "$web031" https://github.com/Kilowatt-W/openboard-api/releases/download/v0.3.1/OpenBoard-Web.zip
+  [[ "$(sha256sum < "$web031")" == '80889cb171463bf5c7bf6389713398b9c8f0d257fa2a00369beed30f8204f729  -' ]] || fail '0.3.1-Prüfsumme stimmt nicht.'
   curl -fsSL -o "$web030" https://github.com/Kilowatt-W/openboard-api/releases/download/v0.3.0/OpenBoard-Web.zip
   [[ "$(sha256sum < "$web030")" == '1ce6d2a77a7c4a4cb1cec4e7b2d94b9db36a414f7f76c97c076d666e8037fb47  -' ]] || fail '0.3.0-Prüfsumme stimmt nicht.'
   curl -fsSL -o "$previous" https://github.com/Kilowatt-W/openboard-api/releases/download/v0.1.0-preview.1/OpenBoard-Web.zip
   [[ "$(sha256sum < "$previous")" == '9d3e515c742b5ba0172fa1a2ca81cd2a34ae6e93e2842f1da9a81054f2c202d1  -' ]] || fail 'Preview-Prüfsumme stimmt nicht.'
   backup_web "$current"
-  python3 - "$previous" "$archive" "$web030" <<'PY'
+  python3 - "$previous" "$archive" "$web030" "$web031" <<'PY'
 from pathlib import Path
 from zipfile import ZipFile
-from tempfile import mkdtemp
+from tempfile import mkdtemp, NamedTemporaryFile
 import shutil,sys
 def norm(b):
     return b.replace(b'\r\n',b'\n')
 files='gateway.mjs app.jsx style.css compose.yaml Dockerfile Cargo.toml auth.test.mjs ui.test.cjs'.split()
-with ZipFile(sys.argv[1]) as old, ZipFile(sys.argv[2]) as new, ZipFile(sys.argv[3]) as current:
+with ZipFile(sys.argv[1]) as old, ZipFile(sys.argv[2]) as new, ZipFile(sys.argv[3]) as current, ZipFile(sys.argv[4]) as prior:
     changes={}
     restore=Path('restore.sh')
-    if restore.is_symlink() or (restore.exists() and norm(restore.read_bytes())!=norm(new.read('restore.sh'))):
+    if restore.is_symlink() or (restore.exists() and norm(restore.read_bytes()) not in (norm(new.read('restore.sh')),norm(prior.read('restore.sh')))):
         sys.exit('Eigene restore.sh gefunden. Bitte vor dem Update umbenennen.')
     for name in files:
         path=Path(name)
@@ -579,11 +582,11 @@ with ZipFile(sys.argv[1]) as old, ZipFile(sys.argv[2]) as new, ZipFile(sys.argv[
         if name=='compose.yaml':
             source=source.replace(b'127.0.0.1:${PORT:-8090}',b'${BIND_ADDRESS:-127.0.0.1}:${PORT:-8090}')
             legacy=legacy.replace(b'127.0.0.1:${PORT:-8090}',b'${BIND_ADDRESS:-127.0.0.1}:${PORT:-8090}')
-        if source!=legacy and source!=norm(current.read(name)):
+        if source!=legacy and source!=norm(current.read(name)) and source!=norm(prior.read(name)):
             sys.exit('Lokale Änderung erkannt. Keine Datei überschrieben: '+name)
         changes[path]=updated
     if changes:
-        backup=Path(mkdtemp(prefix='.vor-0.3.1-',dir='.'))
+        backup=Path(mkdtemp(prefix='.vor-0.3.2-',dir='.'))
         print('Bisherige Programmdateien:',backup)
         for path in changes:
             shutil.copy2(path,backup/path.name)
@@ -592,6 +595,10 @@ with ZipFile(sys.argv[1]) as old, ZipFile(sys.argv[2]) as new, ZipFile(sys.argv[
             staged.write_bytes(content)
             staged.chmod(0o644)
             staged.replace(path)
+    if restore.exists() and norm(restore.read_bytes())!=norm(new.read('restore.sh')):
+        with NamedTemporaryFile(dir='.',delete=False) as staged:
+            staged.write(new.read('restore.sh'))
+        Path(staged.name).replace(restore)
     if not restore.exists():
         with restore.open('xb') as f:
             f.write(new.read('restore.sh'))
@@ -601,7 +608,7 @@ PY
   docker compose build openboard
   docker compose up -d --wait --no-build openboard
   install_updater
-  printf 'OpenBoard Web 0.3.1 gestartet. Bestehende Kontopasswörter bleiben gültig.\n'
+  printf 'OpenBoard Web 0.3.2 gestartet. Bestehende Kontopasswörter bleiben gültig.\n'
 }
 
 main() {

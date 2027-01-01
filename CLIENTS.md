@@ -25,7 +25,7 @@ Lass den Tunnel offen und nutze `http://127.0.0.1:18090` als Serveradresse. Ohne
 
 ## 3. Passendes Paket installieren
 
-Lade unter [OpenBoard Web 0.3.1 – Assets](https://github.com/Kilowatt-W/openboard-api/releases/tag/v0.3.1) das passende ZIP und `SHA256SUMS` herunter. Die Testpakete sind unsigniert.
+Lade unter [OpenBoard Web 0.3.2 – Assets](https://github.com/Kilowatt-W/openboard-api/releases/tag/v0.3.2) das passende ZIP und `SHA256SUMS` herunter. Die Testpakete sind unsigniert.
 
 | Client | Intel oder AMD 64 Bit | ARM64 |
 |---|---|---|

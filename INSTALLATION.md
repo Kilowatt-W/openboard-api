@@ -1,6 +1,6 @@
 # OpenBoard Web mit Docker Compose installieren
 
-Diese Anleitung gilt für **[OpenBoard Web 0.3.1](https://github.com/Kilowatt-W/openboard-api/releases/tag/v0.3.1)** aus dem Community-Projekt Kilowatt-W/openboard-api. Zum Ausprobieren reichen die Webanwendung und ein Browser. Den Desktop-Connector kannst du später hinzufügen.
+Diese Anleitung gilt für **[OpenBoard Web 0.3.2](https://github.com/Kilowatt-W/openboard-api/releases/tag/v0.3.2)** aus dem Community-Projekt Kilowatt-W/openboard-api. Zum Ausprobieren reichen die Webanwendung und ein Browser. Den Desktop-Connector kannst du später hinzufügen.
 
 **Wo soll OpenBoard laufen?**
 
@@ -143,7 +143,7 @@ Weiter zur [Erstanmeldung](#test).
 ## B. Lokaler Windows-PC
 
 1. [Docker Desktop für Windows installieren](https://docs.docker.com/desktop/setup/install/windows-install/), starten und Linux-Container verwenden.
-2. [OpenBoard-Web.zip herunterladen](https://github.com/Kilowatt-W/openboard-api/releases/download/v0.3.1/OpenBoard-Web.zip) und im Downloadordner speichern.
+2. [OpenBoard-Web.zip herunterladen](https://github.com/Kilowatt-W/openboard-api/releases/download/v0.3.2/OpenBoard-Web.zip) und im Downloadordner speichern.
 3. PowerShell öffnen. Der folgende Block erwartet die ZIP im Standard-Downloadordner und legt einen neuen Ordner unter deinem Benutzerprofil an.
 
 ```powershell
@@ -155,7 +155,7 @@ if ($LASTEXITCODE) { throw 'Docker Compose fehlt.' }
 $zip = Join-Path $HOME 'Downloads\OpenBoard-Web.zip'
 $target = Join-Path $HOME 'openboard-web'
 if (Test-Path -LiteralPath $target) { throw 'Zielordner existiert bereits.' }
-$sums = (Invoke-RestMethod 'https://github.com/Kilowatt-W/openboard-api/releases/download/v0.3.1/SHA256SUMS')
+$sums = (Invoke-RestMethod 'https://github.com/Kilowatt-W/openboard-api/releases/download/v0.3.2/SHA256SUMS')
 $expected = [regex]::Match([string]$sums, '(?m)^([a-f0-9]{64})  OpenBoard-Web\.zip\r?$').Groups[1].Value
 if (!$expected -or (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) { throw 'Prüfsumme stimmt nicht.' }
 Expand-Archive -LiteralPath $zip -DestinationPath $target
@@ -190,7 +190,7 @@ Die Daten liegen unter `/data` im Container. Unter Windows ist dafür standardm�
 
 ### Sicherung wiederherstellen
 
-Ab Web 0.3.1 liegt `restore.sh` neben `compose.yaml`. Eine ältere Installation zuerst mit `bash update.sh` aktualisieren. Für die Wiederherstellung muss die lokale Standardinstallation laufen. Das Skript benötigt Bash, Docker Compose, Python 3, gzip, sha256sum und flock. Plane Platz für eine weitere Sicherung und den entpackten Datenbestand ein.
+Ab Web 0.3.2 liegt `restore.sh` neben `compose.yaml`. Eine ältere Installation zuerst mit `bash update.sh` aktualisieren. Für die Wiederherstellung muss die lokale Standardinstallation laufen. Das Skript benötigt Bash, Docker Compose, Python 3, gzip, sha256sum und flock. Plane Platz für eine weitere Sicherung und den entpackten Datenbestand ein.
 
 ```bash
 cd /opt/openboard-web

@@ -4,7 +4,7 @@
 
 Deutsche Weboberfläche mit React, Node.js 24 für Konten und Zugriffsrechte sowie Axum für den unveränderten [Rust-Kern](https://github.com/igorsyrbu/openboard). Eigenständiges Projekt. Die MIT-Lizenz des Kerns liegt im Image unter /app/LICENSE.openboard.
 
-**Testversion 0.3.1** · [Pakete und Checksummen](https://github.com/Kilowatt-W/openboard-api/releases/tag/v0.3.1) · [Connector-Anleitung](connector/README.md) · [Testläufe](https://github.com/Kilowatt-W/openboard-api/actions)
+**Testversion 0.3.2** · [Pakete und Checksummen](https://github.com/Kilowatt-W/openboard-api/releases/tag/v0.3.2) · [Connector-Anleitung](connector/README.md) · [Testläufe](https://github.com/Kilowatt-W/openboard-api/actions)
 
 ## Desktop-Clients synchronisieren
 
@@ -45,7 +45,7 @@ bash install-openboard.sh
 
 Die Mindestlänge für neue Passwörter ist über `MIN_PASSWORD_LENGTH=10` in .env konfigurierbar (10 bis 256). Die Anmeldung mit bereits gespeicherten Passwörtern bleibt unabhängig davon möglich. [Update und Passwortwiederherstellung](https://github.com/Kilowatt-W/openboard-api/blob/main/INSTALLATION.md#passwortlänge-und-update-von-preview-1)
 
-Das Skript erzeugt .env nur, wenn die Datei fehlt. [OpenBoard öffnen](http://localhost:8090) und bei der ersten Anmeldung **admin** und das zufällige ADMIN_PASSWORD aus .env verwenden. Unter Benutzerverwaltung das eigene Passwort ändern. ADMIN_PASSWORD wird nur bei leerer Kontendatenbank verwendet. Änderungen an .env setzen kein bestehendes Konto zurück. Einen zweiten Admin als Ausfallschutz einrichten. Für den Hostport PORT in .env ändern. Das aktuelle Compose-Setup unterstützt auch BIND_ADDRESS (Standard 127.0.0.1). Das Compose-Image wird als `openboard-web:0.3.1` lokal gebaut. Der Footer verlinkt dieses Webprojekt und das unabhängige Originalprojekt.
+Das Skript erzeugt .env nur, wenn die Datei fehlt. [OpenBoard öffnen](http://localhost:8090) und bei der ersten Anmeldung **admin** und das zufällige ADMIN_PASSWORD aus .env verwenden. Unter Benutzerverwaltung das eigene Passwort ändern. ADMIN_PASSWORD wird nur bei leerer Kontendatenbank verwendet. Änderungen an .env setzen kein bestehendes Konto zurück. Einen zweiten Admin als Ausfallschutz einrichten. Für den Hostport PORT in .env ändern. Das aktuelle Compose-Setup unterstützt auch BIND_ADDRESS (Standard 127.0.0.1). Das Compose-Image wird als `openboard-web:0.3.2` lokal gebaut. Der Footer verlinkt dieses Webprojekt und das unabhängige Originalprojekt.
 
 Für Zugriff von außen einen SSH-Tunnel wie `ssh -L 8090:127.0.0.1:8090 benutzer@server` oder einen HTTPS-Reverse-Proxy auf dem Host mit Weiterleitung des Authorization-Headers einsetzen. Port 8081 ist nur innerhalb des Containers für den Rust-Dienst bestimmt. Niemals separat freigeben. Eine Instanz pro Volume verwenden.
 

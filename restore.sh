@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# OpenBoard Web 0.3.1 – lokale Wiederherstellung
+# OpenBoard Web 0.3.2 – lokale Wiederherstellung
 set -euo pipefail
 umask 077
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
@@ -50,6 +50,8 @@ PY
 id=$(docker compose ps -q openboard)
 [[ -n "$id" && "$id" != *$'\n'* ]] || fail 'Genau eine laufende Instanz erforderlich.'
 [[ $(docker inspect -f '{{range .Mounts}}{{println .Destination}}{{end}}' "$id") == /data ]] || fail 'Zusätzliche Mounts werden nicht unterstützt.'
+owner=$(docker inspect -f '{{.Config.User}}' "$id")
+[[ "$owner" =~ ^[0-9]+(:[0-9]+)?$ ]] || fail 'Numerische Container-Benutzer-ID erforderlich.'
 image=$(docker inspect -f '{{.Image}}' "$id")
 [[ $(docker compose --env-file "$chosen/.env" ps -q openboard) == "$id" ]] || fail 'Backup gehört zu einem anderen Compose-Projekt.'
 docker compose --env-file "$chosen/.env" config --quiet
@@ -96,7 +98,7 @@ PY
 backup_web "$id"
 trap 'docker start "$id" >/dev/null || true' EXIT
 tmp=$(mktemp .env.restore.XXXXXXXX)
-helper() { docker run --rm -i --network none --volumes-from "$id" --entrypoint sh "$image" -ec "$1"; }
+helper() { docker run --rm -i --network none --user "$owner" --volumes-from "$id" --entrypoint sh "$image" -ec "$1"; }
 cp "$chosen/.env" "$tmp"
 chmod 600 "$tmp"
 helper '
